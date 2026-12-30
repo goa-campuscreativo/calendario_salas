@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Calendario de salas</title>
-<meta name="claude:search" content="Calendario de salas de una sede universitaria. Se sube el Excel de programación de una o varias carreras, o un calendario ya armado, y se ve en línea como una grilla de bloques y salas, general o por carrera. Se descarga en Excel con el formato del calendario por carreras.">
+<meta name="claude:search" content="Calendario de salas de una sede universitaria. Se sube el Excel de programación de una o varias carreras, o un calendario ya armado, y se ve en línea como una grilla de bloques y salas, general, por carrera, por día o por año. Se descarga en Excel con el formato del calendario por carreras.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#f1ede7);--soft:light-dark(#5d5750,#b0a89e);--pan:light-dark(#fff,#211e1b);--lin:light-dark(#d3cec6,#3a3530);--acc:light-dark(#b8321a,#ff8064);--bot:light-dark(#141210,#f1ede7);--bott:light-dark(#fff,#141210)}
@@ -61,7 +61,7 @@ body.arr #vacio,body.arr #cal{outline:3px solid var(--acc);outline-offset:-3px}
 #hojas button{flex:none;border:0;background:none;min-height:44px;padding:0 16px;border-radius:8px 8px 0 0;font-weight:500;white-space:nowrap;display:inline-flex;gap:8px;align-items:center;color:var(--soft)}
 #hojas button[aria-pressed=true]{background:var(--pan);color:var(--ink);font-weight:700}
 #hojas i,.ley i{width:12px;height:12px;border-radius:3px;flex:none;display:inline-block}
-.barra{padding-block:10px;justify-content:space-between}.barra .seg button[aria-pressed=true]{background:var(--bot);color:var(--bott)}
+.barra{padding-block:10px;justify-content:space-between}#anios{margin-right:auto}.barra .seg button[aria-pressed=true]{background:var(--bot);color:var(--bott)}
 #q{min-height:44px;width:min(300px,100%);border:1.5px solid var(--lin);border-radius:6px;background:var(--pan);padding:0 12px}
 .gr{overflow:auto;max-height:max(420px,calc(100vh - 210px));border-block:1px solid var(--lin)}
 .gr table{border-collapse:separate;border-spacing:0;table-layout:fixed}
@@ -77,7 +77,7 @@ body.arr #vacio,body.arr #cal{outline:3px solid var(--acc);outline-offset:-3px}
 </style>
 <section id="cal" hidden>
  <div class="w" id="hojas" role="group" aria-label="Hoja del calendario"></div>
- <div class="w fx barra"><div class="seg" id="dias" role="group" aria-label="Día"></div><p class="s" id="res"></p><input type="search" id="q" placeholder="Buscar ramo, NRC, docente o sala" aria-label="Buscar en el calendario"></div>
+ <div class="w fx barra"><div class="seg" id="dias" role="group" aria-label="Día"></div><input type="search" id="q" placeholder="Buscar ramo, NRC, docente o sala" aria-label="Buscar en el calendario"><div class="seg" id="anios" role="group" aria-label="Año"></div><p class="s" id="res"></p></div>
  <div class="gr" id="gr" tabindex="0" aria-label="Calendario"></div>
  <div class="w fx ley" id="ley"></div>
 </section>
@@ -97,6 +97,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0}d
 /* Nombres completos de asignaturas que la descarga entrega cortados o sin tildes.
    Para corregir uno, agrega una línea: "COMO VIENE EN LA DESCARGA": "Como debe quedar". */
 const NOMBRES = {
+ "TALL DE PROY INTERDISCIPLINAR": "Taller de Proyecto Interdisciplinar",
  "ARTE CONCEPTUAL Y DES. VISUAL": "Arte Conceptual y Desarrollo Visual",
  "ARTES VISUALES Y CONTEMPORAN": "Artes Visuales y Contemporan…",
  "CERÁMICA EN TORNO NIVEL INTERM": "Cerámica en Torno Nivel Interm…",
@@ -168,9 +169,22 @@ const Core = (() => {
   };
   const BASE_B = { ARQ: '#9DC3E6', AV: '#CDAE88', DG: '#F4A259', DJD: '#B7A3E3', DVT: '#F29CC4', PERIO: '#97CC8C', PUB: '#74CFC6', COM: '#FFE34D' };
   const mezcla = (hex, f, a) => '#' + [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(v + (a - v) * f).toString(16).padStart(2, '0'); }).join('').toUpperCase();
+  const rotAnio = a => a === 'Sin año' ? a : a + ' año';
   const PAL_B = Object.fromEntries(Object.entries(BASE_B).map(([k, h]) => [k, [mezcla(h, .66, 255), mezcla(h, .4, 255), mezcla(h, .18, 255), h, mezcla(h, .14, 0), mezcla(h, .22, 0)]]));
   PAL_B.ARQ[0] = '#DEEBF6';
   PAL_B.COM = ['#FFF7CD', '#FFED8D', '#FFE34D', '#CCB63E', '#CCB63E', '#CCB63E'];
+  /* carreras de fuera de Campus Creativo: se registran solas con el nombre que trae la restricción de programa */
+  const PROPIAS = new Set(ORDEN), EXTRA = ['#8FB8A8', '#E6B566', '#A9B4E8', '#E39A9A', '#B9CF7A', '#C9A7C7', '#7FC1DE', '#D8B9A0'];
+  const tonosB = h => [mezcla(h, .66, 255), mezcla(h, .4, 255), mezcla(h, .18, 255), h, mezcla(h, .14, 0), mezcla(h, .22, 0)];
+  function registrar(nombre) {
+    const n = norm(nombre), ya = ORDEN.find(k => norm(CARRERAS[k]) === n); if (ya) return ya;
+    const w = n.replace(/[^A-Z0-9 ]/g, ' ').split(' ').filter(x => x && !/^(DE|DEL|LA|LAS|LOS|EN|Y|E)$/.test(x));
+    let k = w.length > 1 ? w.map(x => x[0]).join('').slice(0, 6) : (w[0] || 'CARR').slice(0, 5), b = k, i = 2;
+    while (CARRERAS[k]) k = b + i++;
+    const h = EXTRA[(ORDEN.length - PROPIAS.size) % EXTRA.length];
+    CARRERAS[k] = titulo(nombre); ORDEN.splice(ORDEN.length - 1, 0, k); BASE_B[k] = h; PAL_B[k] = tonosB(h);
+    return k;
+  }
   const TOPE = '#FF6B5E';
 
   const str = v => v == null ? '' : String(v).trim();
@@ -219,27 +233,56 @@ const Core = (() => {
     return (n2 + ' ' + (ape[0] ? cap(ape[0]) : '')).trim();
   }
   const carreraDe = codigo => PREFIJO[str(codigo).toUpperCase().match(/^[A-ZÑ]+/)?.[0]] || 'COM';
+  // carrera de una fila: primero el código; si no es de Campus Creativo, la restricción de programa
+  function carreraFila(f, programa) {
+    const k = carreraDe(f.codigo), m = f.materia.toUpperCase();
+    if (k !== 'COM' && m !== 'CFIS') return k;
+    if (/^(CCCR|ING|FGTS|CEG)/.test(m)) return 'COM';
+    const ps = uniq(partes(f.restr).filter(Boolean).map(norm));
+    if (ps.length === 1) return registrar(partes(f.restr).find(Boolean));
+    return k !== 'COM' ? k : !ps.length && programa ? registrar(programa) : 'COM';
+  }
   const ROM = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
   const bloqueBC = codigo => { const m = str(codigo).match(/^CCCR(\d)P\d/i); return m ? ROM[+m[1]] : ''; };
-  function anioDe(codigo, nivel) {
+  /* Año de cada ramo. Orden: bloque de conocimiento por código, semestre de la descarga, malla por nombre.
+     Los comunes son iguales en todas las carreras; los de Publicidad salen de su malla. */
+  const SIN = 'Sin año';
+  const MALLA_COM = {
+    'Tecnología y Sociedad': 1, 'Habilidades Comunicativas': 1, 'Seminario Cultura I': 1, 'Seminario Cultura II': 1, 'Pensamiento Crítico': 1,
+    'Inglés I': 2, 'Inglés II': 2, 'Cultura Contemporánea': 2, 'Liderazgo y Trabajo en Equipo': 2, 'Mercado y Entorno': 2,
+    'Inglés III': 3, 'Inglés IV': 3, 'Creatividad y Emprendimiento': 3, 'Taller de Proyecto Interdisciplinar': 3
+  };
+  const MALLA_PUB = {
+    'Taller de Creatividad y Empresa': 1, 'Taller de Creatividad y Empresas': 1, 'Ética y Normativa Empresarial': 1, 'Antropología del Consumo': 1, 'Redacción Creativa': 1,
+    'Taller de Herramientas Creativas Digitales': 1, 'Industrias Creativas': 1, 'Herramientas de Investigación Cualitativa': 1, 'Dirección de Arte': 1,
+    'Taller de Producción Transmedia': 2, 'Marketing': 2, 'Herramientas de Investigación Cuantitativa': 2, 'Taller de Estrategia de Marca': 2, 'Branding y Comunicación Estratégica': 2, 'Audiencia y Storytelling': 2,
+    'Taller de Integración Creativa Estratégica': 3, 'Innovación para la Creación de la Propuesta de Valor': 3, 'Planificación de Medios Omnicanal': 3,
+    'Taller de Proyectos Publicitarios y de Negocios': 4, 'Taller de Verano': 4, 'Métricas y Planificación': 4, 'Proyecto de Titulación': 4, 'Práctica Profesional': 4
+  };
+  const porNombre = o => new Map(Object.entries(o).map(([k, v]) => [norm(k), v]));
+  const MC = porNombre(MALLA_COM), MP = porNombre(MALLA_PUB);
+  const anioMalla = (codigo, nombre) => { const n = norm(nombre), a = MC.get(n) || (carreraDe(codigo) === 'PUB' ? MP.get(n) : 0); return a ? a + '°' : ''; };
+  function anioDe(codigo, nivel, nombre) {
+    // 1P: 5° semestre · 2P y 3P: 6° semestre · 4P y 5P: 7° semestre
     const bc = str(codigo).match(/^CCCR(\d)P\d/i);
     if (bc) return +bc[1] >= 4 ? '4°' : '3°';
     const m = str(nivel).match(/(\d+)\s*SEM/i);
-    return m ? Math.ceil(+m[1] / 2) + '°' : '1°';
+    return m ? Math.ceil(+m[1] / 2) + '°' : anioMalla(codigo, nombre) || SIN;
   }
-
   // sin dato de nivel, el año sale del código (malla innovada)
-  const ANIO = { CCCR100: 1, CCCR102: 2, CCCR301: 2, CCCR303: 3, ING119: 2, ING239: 3, CFIS422: 2 };
-  function anioCod(cod) {
+  function anioCod(cod, nombre) {
     if (bloqueBC(cod)) return anioDe(cod, '');
+    const a = anioMalla(cod, nombre); if (a) return a;
+    if (/^CFIS422/.test(cod)) return '2°';
     const n = +(cod.match(/\d{3}$/) || [0])[0], x = n % 100;
-    return (ANIO[cod] || (carreraDe(cod) === 'COM' || !n ? 1 : n >= 100 ? Math.min(6, Math.ceil(x / 2)) : x <= 6 ? 1 : x <= 10 ? 2 : x <= 12 ? 3 : 4)) + '°';
+    if (carreraDe(cod) === 'COM' || !n) return SIN;
+    return (n >= 100 ? Math.min(6, Math.ceil(x / 2)) : x <= 6 ? 1 : x <= 10 ? 2 : x <= 12 ? 3 : 4) + '°';
   }
 
   /* ---- sedes ---- */
   function sedeDe(campus, archivo, edificios = []) {
     const c = norm(campus);
-    if (/CONCEP/.test(c)) return 'Concepción'; if (/VINA/.test(c)) return 'Viña del Mar'; if (/CREATIVO|SANTIAGO/.test(c)) return 'Santiago';
+    if (/CONCEP/.test(c)) return 'Concepción'; if (/VINA/.test(c)) return 'Viña del Mar'; if (/CREATIVO|SANTIAGO/.test(c)) return 'Santiago'; if (c) return titulo(str(campus).toUpperCase());
     const e = edificios.join(' ').toUpperCase();
     if (/\bCR\d/.test(e)) return 'Santiago'; if (/\bT\d\b/.test(e)) return 'Concepción'; if (/\bV[RM]\b/.test(e)) return 'Viña del Mar';
     const f = norm(archivo).replace(/[^A-Z]/g, ' ');
@@ -257,16 +300,17 @@ const Core = (() => {
       const H = h.filas[hi].map(norm), c = n => H.indexOf(n);
       const K = { campus: 'CAMPUS', periodo: 'PERIODO', materia: 'MATERIA', curso: 'CURSO', sec: 'SECCION', nrc: 'NRC', lc: 'LISTAS CRUZADAS', lcid: 'ID LISTAS CRUZADAS', prof: 'NOMBRE PROFESOR', asig: 'NOMBRE ASIGNATURA', tipo: 'TIPO ACTIVIDAD', mod: 'MODALIDAD', hor: 'HORARIO', vac: 'VACANTES', edif: 'EDIFICIO', sala: 'SALA', cap: 'CAPACIDAD SALA', restr: 'RESTRIC. DESC.PROGRAMA', nivel: 'NIVEL DEL PROGRAMA' };
       const ix = Object.fromEntries(Object.entries(K).map(([k, n]) => [k, c(n)]));
+      const fp = h.filas.slice(0, hi).find(r => r && r.some(c => norm(c) === 'PROGRAMA')), programa = fp ? str(fp.filter(x => str(x)).pop()).replace(/^:?\s*/, '') : '';
       const filas = [];
       for (const r of h.filas.slice(hi + 1)) {
         if (!r || !str(r[ix.nrc])) continue;
         const o = {}; for (const k in ix) o[k] = ix[k] < 0 ? '' : str(r[ix[k]]);
         o.codigo = (o.materia + (/^\d+$/.test(o.curso) ? o.curso.padStart(3, '0') : o.curso)).toUpperCase();
         if (/^(FGTS|CEG)/.test(o.codigo)) o.codigo = (o.materia + o.curso).toUpperCase();
-        filas.push(o);
+        o.car = carreraFila(o, programa); filas.push(o);
       }
       // de qué carrera es la hoja: la que más se repite entre sus códigos propios
-      const n = {}; for (const f of filas) { const k = carreraDe(f.codigo); if (k !== 'COM') n[k] = (n[k] || 0) + 1; }
+      const n = {}; for (const f of filas) { const k = f.car; if (k !== 'COM') n[k] = (n[k] || 0) + 1; }
       const propias = Object.keys(n);
       for (const f of filas) out.push({ ...f, archivo, orden, hoja: propias.length === 1 ? propias[0] : '' });
     }
@@ -288,14 +332,16 @@ const Core = (() => {
     const out = [];
     for (const fs of grupos.values()) {
       const por = new Map(); for (const f of fs) if (!por.has(f.nrc)) por.set(f.nrc, f);
-      const cab = [...por.values()].sort((a, b) => nat(a.codigo, b.codigo));
+      // listas cruzadas: el primer semestre se dicta 1+2 y 3+4; el segundo, 2+1 y 4+3
+      const seg = /20$/.test(fs[0].periodo) ? -1 : 1;
+      const cab = [...por.values()].sort((a, b) => seg * nat(a.codigo, b.codigo));
       const main = fs.filter(f => !norm(f.tipo).startsWith('APOYO')), usar = main.length ? main : fs;
       const largos = uniq(main.flatMap(f => partes(f.prof)).filter(Boolean).map(nombreLargo));
       if (!largos.length) largos.push('Por definir');
       const nombres = uniq(cab.map(f => asignatura(f.asig)));
       let nombre = nombres[0]; const m = nombres.map(n => n.match(/^(.*) (\d+)$/));
       if (nombres.length > 1) nombre = m.every(x => x && x[1] === m[0][1]) ? `${m[0][1]} ${m.map(x => x[2]).join('+')}` : nombres.join(' / ');
-      const cod = cab[0].codigo, car = carreraDe(cod);
+      const cod = cab[0].codigo, car = cab[0].car;
       const mod = titulo(usar[0].mod || 'PRESENCIAL').replace(/^E-learning$/i, 'E-learning');
       const celdas = new Map(); let raro = 0;
       for (const f of usar) {
@@ -312,7 +358,7 @@ const Core = (() => {
       const h = uniq(cab.flatMap(f => [...hojas.get(f.nrc)]));
       const restr = car === 'COM' ? ORDEN.filter(k => k !== 'COM' && cab.some(f => partes(norm(f.restr)).includes(norm(CARRERAS[k])))) : [];
       out.push({
-        car, anio: anioDe(cod, cab[0].nivel), cods: uniq(cab.map(f => f.codigo)), nombre, nrcs: cab.map(f => f.nrc), secs: uniq(cab.map(f => f.sec)),
+        car, anio: anioDe(cod, cab[0].nivel, nombre), cods: uniq(cab.map(f => f.codigo)), nombre, nrcs: cab.map(f => f.nrc), secs: uniq(cab.map(f => f.sec)),
         docs: largos.map(nombreCorto), largos, vac: cab.reduce((a, f) => a + (+f.vac || 0), 0), mod, usos,
         en: car === 'COM' ? (h.length ? h : restr) : [car], obs: '', prop: '', raro,
         fuera: !usos.length || usos.some(u => u.d === 5) || usos.every(u => u.sala === 'Sin sala') || /WORKSHOP/i.test(nombre)
@@ -354,10 +400,10 @@ const Core = (() => {
     const gs = hojas.map(h => ({ h, g: grilla(h) })).filter(x => x.g);
     if (!gs.length) return null;
     const gen = gs.find(x => norm(x.h.nombre) === 'CALENDARIO GENERAL') || gs.find(x => /^CALENDARIO/.test(norm(x.h.nombre)));
+    const detF = tabla(hojas, 'DETALLE', 'NRC'); for (const r of detF) if (str(r.CARRERA) && norm(r.CARRERA) !== 'COMUNES') registrar(r.CARRERA);
     const nom2 = new Map(Object.entries(CARRERAS).map(([k, v]) => [norm(v), k]));
     const det = new Map(), pd = new Map(), largo = new Map(), salas = new Map();
     const nrcs = s => str(s).split('/').map(x => x.trim()).filter(Boolean);
-    const detF = tabla(hojas, 'DETALLE', 'NRC');
     for (const r of detF) for (const n of nrcs(r.NRC)) { if (!det.has(n)) det.set(n, r); }
     for (const r of tabla(hojas, 'DOCENTES POR DEFINIR', 'NRC')) for (const n of nrcs(r.NRC)) pd.set(n, r);
     for (const r of tabla(hojas, 'PROFESORES', 'NRC')) for (const n of nrcs(r.NRC)) { if (!largo.has(n)) largo.set(n, []); largo.get(n).push(r.DOCENTE); }
@@ -392,7 +438,7 @@ const Core = (() => {
       const cod = o.cods[0] || '', car = nom2.get(norm(d?.CARRERA)) || carreraDe(cod), q = pd.get(o.nrcs[0]);
       const L = largo.get(o.nrcs[0]) || [];
       for (const u of o.usos) { const r = salas.get(u.sala + '|' + u.edif); if (r && +r.CAPACIDAD) u.cap = +r.CAPACIDAD; }
-      return { car, anio: str(d?.['ANO']) || anioCod(cod), cods: o.cods, nombre: o.nombre, nrcs: o.nrcs, secs: o.secs, docs: o.docs,
+      return { car, anio: str(d?.['ANO']) || anioCod(cod, o.nombre), cods: o.cods, nombre: o.nombre, nrcs: o.nrcs, secs: o.secs, docs: o.docs,
         largos: o.docs.map(x => L.find(y => nombreCorto(y) === x || y === x) || x), vac: +d?.VACANTES || 0, mod: d?.MODALIDAD || (o.usos.some(u => u.sala === 'VIRTUAL') ? 'Virtual' : 'Presencial'), usos: o.usos,
         en: car === 'COM' ? [...(o.hojas || [])] : [car], obs: q?.OBSERVACION && !/no va en el cal/i.test(q.OBSERVACION) ? q.OBSERVACION : '', prop: q?.['DOCENTE PROPUESTO'] || '', raro: 0, fuera };
     };
@@ -439,14 +485,18 @@ const Core = (() => {
   const RANGO = ['TAL', 'SAL', 'AUD', 'COM', 'LAB', 'MAC', 'ETV', 'MED'];
   const rango = s => { const i = RANGO.indexOf(s.slice(0, 3)); return i < 0 ? 99 : i; };
   const MALLA = ['FGTS11', 'CEGPC13', 'CCCR100', 'CCCR102', 'ING119', 'CCCR301'], rCom = c => { const i = MALLA.indexOf(c.cods[0]); return i < 0 ? { ING239: 10, CCCR303: 11 }[c.cods[0]] || 9 : i; };
-  function modelo({ sede, periodo, clases }) {
+  function modelo({ sede, periodo, clases, nombres }) {
+    if (nombres) { const pase = Object.fromEntries(Object.entries(nombres).map(([k, n]) => [k, k === 'COM' ? k : registrar(n)])); clases.forEach(c => { c.car = pase[c.car] || c.car; c.en = (c.en || []).map(k => pase[k] || k); }); }
     const cars = ORDEN.filter(k => clases.some(c => c.car === k)), propias = cars.filter(k => k !== 'COM');
     for (const c of clases) if (c.car === 'COM') { c.en = (c.en || []).filter(k => propias.includes(k)); if (!c.en.length) c.en = propias.slice(); }
     clases.sort((a, b) => ORDEN.indexOf(a.car) - ORDEN.indexOf(b.car) || nat(a.anio, b.anio) || rCom(a) - rCom(b) || nat(a.cods[0] || a.nombre, b.cods[0] || b.nombre) || nat(a.secs[0] || '', b.secs[0] || ''));
+    // las salas SAL son externas solo para Campus Creativo; en otra facultad son sus propias salas
+    const ajena = propias.length > 0 && propias.every(k => !PROPIAS.has(k));
+    for (const c of clases) for (const u of c.usos) u.pro = ajena;
     const M = { sede, periodo, clases, cars, propias, porAnio: propias.length <= 3 && propias.every(k => PAL_A[k]) };
     M.pal = M.porAnio ? PAL_A : PAL_B;
     M.base = k => M.porAnio ? PAL_A[k][2] : BASE_B[k];
-    M.tono = c => (M.pal[c.car] || PAL_B.COM)[Math.min(5, (parseInt(c.anio, 10) || 1) - 1)];
+    M.tono = c => c.anio === SIN ? '#D9D9D9' : (M.pal[c.car] || PAL_B.COM)[Math.min(5, (parseInt(c.anio, 10) || 1) - 1)];
     const S = new Map(); let nb = 12;
     clases.forEach((c, i) => { c.i = i; if (!c.fuera) for (const u of c.usos) { nb = Math.max(nb, u.b2 + 1); const t = tipo(u); if (t === 'sala') { const k = u.edif + '|' + u.sala, x = S.get(k); if (!x) S.set(k, { k, sala: u.sala, edif: u.edif, cap: u.cap }); else if (x.cap === '' && u.cap !== '') x.cap = u.cap; } } });
     M.salas = [...S.values()].sort((a, b) => nat(a.edif, b.edif) || rango(a.sala) - rango(b.sala) || nat(a.sala, b.sala));
@@ -463,7 +513,7 @@ const Core = (() => {
     M.uso = M.salas.length ? M.salas.reduce((a, s) => a + M.usoSala(s), 0) / (M.salas.length * 60) : 0;
     return M;
   }
-  const tipo = u => /VIRTUAL/i.test(u.sala) ? 'virtual' : /^SIN SALA$/i.test(u.sala) ? 'sin' : /EXT/i.test(u.sala + u.edif) || esExterna(u.sala, u.edif) ? 'ext' : 'sala';
+  const tipo = u => /VIRTUAL/i.test(u.sala) ? 'virtual' : /^SIN SALA$/i.test(u.sala) ? 'sin' : /EXT/i.test(u.sala + u.edif) || (!u.pro && esExterna(u.sala, u.edif)) ? 'ext' : 'sala';
 
   /* columnas de una hoja: general (todas las salas todos los días) o de una carrera (solo las que usa) */
   function columnas(M, car) {
@@ -525,7 +575,7 @@ const Core = (() => {
       let r = nb + 4; const ley = (r, c, v, f, b) => { const x = ws.getCell(r, c); x.value = v; x.font = { name: 'Arial Narrow', size: 14, bold: !!b }; x.alignment = cen; x.border = caja(fino); x.fill = pinta(f); ws.getRow(r).height = 30; };
       if (car || M.porAnio) for (const k of car ? [car, ...(M.cars.includes('COM') ? ['COM'] : [])] : M.cars) {
         ley(r, 3, CARRERAS[k], M.base(k), 1);
-        uniq(M.clases.filter(c => c.car === k && !c.fuera && (!car || k === car || c.en.includes(car))).map(c => c.anio)).sort().forEach((a, i) => ley(r, 4 + i, `${a} año`, M.tono({ car: k, anio: a })));
+        uniq(M.clases.filter(c => c.car === k && !c.fuera && (!car || k === car || c.en.includes(car))).map(c => c.anio)).sort().forEach((a, i) => ley(r, 4 + i, rotAnio(a), M.tono({ car: k, anio: a })));
         r++;
       } else { ley(r, 3, 'Color por carrera', '#EDEDED', 1); M.cars.forEach((k, i) => ley(r, 4 + i, CARRERAS[k], M.base(k), 1)); r++; }
       if (M.topes.some(t => !car || t.cs.some(c => c.car === car || c.en.includes(car)))) ley(r, 3, 'Tope de sala', TOPE, 1);
@@ -576,8 +626,8 @@ const Core = (() => {
   }
 
   // para guardar y volver a armar
-  const plano = M => ({ sede: M.sede, periodo: M.periodo, clases: M.clases.map(({ i, tope, ...c }) => c) });
-  return { leer, modelo, plano, columnas, texto, tipo, excel, hora, bloques, horario, falta, bloqueBC, hm, HORAS, DIAS, DC, CARRERAS, nombreCorto };
+  const plano = M => ({ sede: M.sede, periodo: M.periodo, nombres: Object.fromEntries(M.cars.map(k => [k, CARRERAS[k]])), clases: M.clases.map(({ i, tope, ...c }) => c) });
+  return { leer, modelo, plano, columnas, texto, tipo, excel, hora, bloques, horario, falta, bloqueBC, hm, HORAS, DIAS, DC, CARRERAS, nombreCorto, rotAnio, SIN };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
 </script>
@@ -587,7 +637,7 @@ if (typeof module !== 'undefined') module.exports = Core;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const cmp = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const pct = x => Math.round(x * 100) + '%';
-  let archivos = [], locales = new Map(), sede = '', hoja = '', dia = Math.min(4, (new Date().getDay() + 6) % 7), ocupado = false;
+  let archivos = [], locales = new Map(), sede = '', hoja = '', anio = '', dia = Math.min(4, (new Date().getDay() + 6) % 7), ocupado = false;
   if (new Date().getDay() % 6 === 0) dia = 0;
   const M = () => locales.get(sede);
   const aviso = (t, mal) => { $('msg').textContent = t || ''; $('msg').hidden = !t; $('msg').className = 'w' + (mal ? ' mal' : ''); };
@@ -636,26 +686,37 @@ if (typeof module !== 'undefined') module.exports = Core;
     if (m.propias.length === 1 && !hoja) hoja = m.propias[0];
     $('hojas').innerHTML = bot('', 'General', !hoja) + m.propias.map(k => bot(k, C.CARRERAS[k], hoja === k, `<i style="background:${m.base(k)}"></i>`)).join('');
     $('dias').innerHTML = C.DIAS.slice(0, 5).map((d, i) => bot(i, d, dia === i)).join('') + bot(9, 'Semana', dia === 9);
-    const en = m.clases.filter(c => !c.fuera).length;
-    $('res').textContent = `${m.sede}${m.periodo ? ' ' + m.periodo : ''}: ${en} clases, ${m.salas.length} salas, ${pct(m.uso)} de uso semanal`;
     grilla(); revisar();
   }
+  // si dos clases se pisan en una sala, se juntan en un solo tramo marcado como tope
+  function tramos(c) {
+    const t = [];
+    for (const x of [...c.it].sort((a, b) => a.u.b1 - b.u.b1)) { const u = t[t.length - 1]; if (u && x.u.b1 <= u.z) { u.z = Math.max(u.z, x.u.b2); u.it.push(x); } else t.push({ a: x.u.b1, z: x.u.b2, it: [x] }); }
+    return anio ? t.filter(u => u.it.some(x => x.c.anio === anio)) : t;
+  }
+  const enHoja = c => !c.fuera && (!hoja || c.car === hoja || (c.car === 'COM' && c.en.includes(hoja)));
+  function anios() {
+    const m = M(), as = [...new Set(m.clases.filter(enHoja).map(c => c.anio))].sort();
+    if (!as.includes(anio)) anio = '';
+    $('anios').innerHTML = bot('', 'Todos los años', !anio) + as.map(a => bot(a, C.rotAnio(a), a === anio)).join('');
+    const n = m.clases.filter(c => enHoja(c) && (!anio || c.anio === anio)).length;
+    $('res').textContent = `${m.sede}${m.periodo ? ' ' + m.periodo : ''}${hoja ? ', ' + C.CARRERAS[hoja] : ''}${anio ? ', ' + C.rotAnio(anio) : ''}: ${n} clases. Uso semanal de las ${m.salas.length} salas: ${pct(m.uso)}`;
+  }
   function grilla() {
-    const m = M(), cols = C.columnas(m, hoja).filter(c => dia === 9 || c.d === dia), sem = dia === 9, q = cmp($('q').value.trim());
+    anios();
+    const m = M(), todas = C.columnas(m, hoja).filter(c => dia === 9 || c.d === dia).map(c => ({ ...c, tr: tramos(c) })), cols = anio ? todas.filter(c => c.tr.length) : todas, sem = dia === 9, q = cmp($('q').value.trim());
     const tono = c => hoja || m.porAnio ? m.tono(c) : m.base(c.car);
     const pasa = c => !q || cmp([c.nombre, c.cods, c.nrcs, c.docs, c.largos, c.usos.map(u => u.sala)].join(' ')).includes(q);
     $('gr').className = 'gr' + (sem ? ' sem' : '');
-    if (!cols.length) { $('gr').innerHTML = `<p class="w" style="padding-block:40px">${esc(hoja ? C.CARRERAS[hoja] : m.sede)} no tiene clases el ${C.DIAS[dia].toLowerCase()}.</p>`; $('ley').innerHTML = ''; return; }
+    if (!cols.length) { $('gr').innerHTML = `<p class="w" style="padding-block:40px">${esc(hoja ? C.CARRERAS[hoja] : m.sede)} no tiene clases${anio ? ' de ' + esc(C.rotAnio(anio)) : ''} ${dia === 9 ? 'esta semana' : 'el ' + C.DIAS[dia].toLowerCase()}.</p>`; $('ley').innerHTML = ''; return; }
     const ini = i => sem && (!i || cols[i - 1].d !== cols[i].d) ? ' ini' : '';
     let h = `<table style="width:${84 + cols.length * 158}px"><colgroup><col style="width:84px">${'<col style="width:158px">'.repeat(cols.length)}</colgroup><thead>`;
     if (sem) { h += '<tr class="d"><th class="h"></th>'; for (let d = 0; d < 5; d++) { const n = cols.filter(c => c.d === d).length; if (n) h += `<th class="ini" colspan="${n}"><span>${C.DIAS[d]}</span></th>`; } h += '</tr>'; }
     h += '<tr class="r"><th class="h">Bloque</th>' + cols.map((c, i) => `<th class="${ini(i)}">${esc(c.rot)}${c.s ? `<small>${c.s.cap !== '' ? c.s.cap + ' cupos, ' : ''}${pct(m.usoSala(c.s) / 60)}</small>` : ''}</th>`).join('') + '</tr></thead><tbody>';
-    // tramos: si dos clases se pisan en una sala, se juntan en un solo tramo marcado como tope
-    const tr = cols.map(c => { const t = []; for (const x of [...c.it].sort((a, b) => a.u.b1 - b.u.b1)) { const u = t[t.length - 1]; if (u && x.u.b1 <= u.z) { u.z = Math.max(u.z, x.u.b2); u.it.push(x); } else t.push({ a: x.u.b1, z: x.u.b2, it: [x] }); } return t; });
     for (let b = 0; b < m.nb; b++) {
       h += `<tr><th class="h"><b>${b + 1}</b>${C.hora(b, b).replace(' - ', '<br>')}</th>`;
       cols.forEach((c, i) => {
-        const t = tr[i].find(t => t.a <= b && t.z >= b);
+        const t = c.tr.find(t => t.a <= b && t.z >= b);
         if (!t) { h += `<td class="${ini(i)}"></td>`; return; } if (t.a !== b) return;
         const tp = t.it.length > 1;
         h += `<td rowspan="${t.z - t.a + 1}" class="${tp ? 'tp' : ''}${t.it.some(x => pasa(x.c)) ? '' : ' no'}${ini(i)}">` + t.it.map(({ c: k, u }) => `<button data-c="${k.i}" style="background:${tono(k)}"><b>${esc(k.nombre)}</b><span>${esc(k.cods.join(' / '))}, sec. ${esc(k.secs.join(' / '))}</span><span>${esc(k.docs.join(', '))}</span>${c.s || /VIRTUAL|EXT|Sin/i.test(u.sala) ? '' : `<span>${esc(u.sala)}</span>`}</button>`).join('') + '</td>';
@@ -664,15 +725,16 @@ if (typeof module !== 'undefined') module.exports = Core;
     }
     $('gr').innerHTML = h + '</tbody></table>';
     const it = (c, t) => `<span><i style="background:${c}"></i>${esc(t)}</span>`, ks = hoja ? [hoja, 'COM'] : m.cars;
-    $('ley').innerHTML = (hoja || m.porAnio ? ks.filter(k => m.cars.includes(k)).flatMap(k => [...new Set(m.clases.filter(c => c.car === k && !c.fuera).map(c => c.anio))].sort().map(a => it(m.tono({ car: k, anio: a }), `${C.CARRERAS[k]} ${a} año`))) : ks.map(k => it(m.base(k), C.CARRERAS[k]))).join('') + (m.topes.length ? it('#ff6b5e', 'Tope de sala') : '');
+    $('ley').innerHTML = (hoja || m.porAnio ? ks.filter(k => m.cars.includes(k)).flatMap(k => [...new Set(m.clases.filter(c => c.car === k && !c.fuera && (!anio || c.anio === anio)).map(c => c.anio))].sort().map(a => it(m.tono({ car: k, anio: a }), `${C.CARRERAS[k]} ${C.rotAnio(a)}`))) : ks.map(k => it(m.base(k), C.CARRERAS[k]))).join('') + (m.topes.length ? it('#ff6b5e', 'Tope de sala') : '');
   }
   function revisar() {
-    const m = M(), pd = m.clases.filter(c => !c.fuera && C.falta(c)), fu = m.clases.filter(c => c.fuera), ab = [...document.querySelectorAll('#rev details[open]')].map(d => d.id);
+    const m = M(), pd = m.clases.filter(c => !c.fuera && C.falta(c)), fu = m.clases.filter(c => c.fuera), sa = m.clases.filter(c => c.anio === C.SIN), ab = [...document.querySelectorAll('#rev details[open]')].map(d => d.id);
     const caja = (id, t, n, cuerpo) => n ? `<details id="${id}"><summary>${t} <em>${n}</em></summary>${cuerpo}</details>` : '';
     const tab = (cab, fs) => `<div class="scroll"><table><thead><tr>${cab.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${fs.map(f => `<tr>${f.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     const ram = c => `${esc(c.nombre)}<br><span class="s">NRC ${esc(c.nrcs.join(' / '))}, sec. ${esc(c.secs.join(' / '))}</span>`;
     const h = caja('r1', 'Topes de sala', m.topes.length, tab(['Cuándo', 'Sala', 'Clases'], m.topes.map(t => [`${C.DIAS[t.d]}<br>${C.hora(t.b1, t.b2)}`, esc(t.sala), t.cs.map(ram).join('<br>')])))
       + caja('r2', 'Docentes por definir', pd.length, tab(['Ramo', 'Carrera', 'Horario', 'Falta'], pd.map(c => [ram(c), esc(C.CARRERAS[c.car]), C.horario(c).replace(/\n/g, '<br>'), C.falta(c)])))
+      + caja('r4', 'Ramos sin año', sa.length, `<p class="p s">La descarga no trae su semestre y no están en la malla cargada.</p>` + tab(['Ramo', 'Código'], sa.map(c => [ram(c), esc(c.cods.join(' / '))])))
       + caja('r3', 'No van en el calendario', fu.length, `<p class="p s">Son clases de sábado, sin sala asignada o workshops. Quedan en la hoja Detalle. Marca las que quieras sumar al calendario.</p>` + tab(['Sumar', 'Ramo', 'Horario', 'Docente'], fu.map(c => [c.usos.some(u => u.d < 5) ? `<input type="checkbox" data-f="${c.i}" aria-label="Sumar ${esc(c.nombre)}">` : '', ram(c), C.horario(c).replace(/\n/g, '<br>') || 'Sin horario', esc(c.docs.join(', '))])));
     $('rev').hidden = !h; $('rev').innerHTML = h ? '<h2>Para revisar</h2>' + h : ''; ab.forEach(i => $(i) && ($(i).open = true));
   }
@@ -687,7 +749,7 @@ if (typeof module !== 'undefined') module.exports = Core;
     const m = M(), b = $('baja'); b.disabled = true; b.textContent = 'Armando…';
     try {
       await lib(CDN + 'exceljs/4.4.0/exceljs.min.js');
-      const buf = await C.excel(m, ExcelJS).xlsx.writeBuffer(), sig = { Santiago: 'CCR', 'Concepción': 'CCP', 'Viña del Mar': 'VIN' }[m.sede] || 'Sede';
+      const buf = await C.excel(m, ExcelJS).xlsx.writeBuffer(), sig = { Santiago: 'CCR', 'Concepción': 'CCP', 'Viña del Mar': 'VIN' }[m.sede] || cmp(m.sede).replace(/[^a-z0-9]+/g, '_');
       const nombre = `${sig}_${m.periodo ? m.periodo + '_' : ''}Calendario_por_carreras.xlsx`, data = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       const d = await Promise.race([window.claude?.use ? claude.use('downloads') : null, new Promise(r => setTimeout(r, 8000, null))]);
       if (d) await d.save({ filename: nombre, data }); else { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = nombre; a.click(); }
@@ -706,13 +768,14 @@ if (typeof module !== 'undefined') module.exports = Core;
   pulsa('hojas', b => { hoja = b.dataset.v; const m = M(); if (!hoja && m.propias.length === 1) { general(); return; } pinta(); });
   function general() { const m = M(); [...$('hojas').children].forEach((b, i) => b.setAttribute('aria-pressed', !i)); grilla(); }
   pulsa('dias', b => { dia = +b.dataset.v; [...$('dias').children].forEach(x => x.setAttribute('aria-pressed', x === b)); grilla(); $('gr').scrollTo(0, 0); });
+  pulsa('anios', b => { anio = b.dataset.v; grilla(); $('gr').scrollTo(0, 0); });
   pulsa('gr', b => ficha(M().clases[b.dataset.c]));
   pulsa('arch', b => { archivos.splice(b.dataset.i, 1); armar(); });
   $('q').oninput = grilla; $('baja').onclick = bajar; $('cierra').onclick = () => $('dlg').close();
   $('dlg').onclick = e => { if (e.target === $('dlg')) $('dlg').close(); };
   $('rev').onchange = e => { const c = M().clases[e.target.dataset.f]; if (!c) return; c.fuera = false; const p = C.plano(M()), n = C.modelo(p); locales.set(sede, n); pinta(); };
-  const arranca = d => { if (d?.p) { for (const x of d.p) locales.set(x.sede, C.modelo(x)); sede = d.s; hoja = d.h; dia = d.d; $('q').value = d.q || ''; } pinta(); };
-  const hot = window.claude?.hot; hot?.snapshot?.(() => ({ p: [...locales.values()].map(C.plano), s: sede, h: hoja, d: dia, q: $('q').value }));
+  const arranca = d => { if (d?.p) { for (const x of d.p) locales.set(x.sede, C.modelo(x)); sede = d.s; hoja = d.h; dia = d.d; anio = d.a || ''; $('q').value = d.q || ''; } pinta(); };
+  const hot = window.claude?.hot; hot?.snapshot?.(() => ({ p: [...locales.values()].map(C.plano), s: sede, h: hoja, d: dia, a: anio, q: $('q').value }));
   if (hot?.ready) hot.ready(arranca); else arranca(hot?.data);
 }
 </script>
