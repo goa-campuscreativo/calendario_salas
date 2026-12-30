@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendario de salas</title>
+<meta name="claude:search" content="Calendario de salas de una sede universitaria. Se sube el Excel de programación de una o varias carreras, o un calendario ya armado, y se ve en línea como una grilla de bloques y salas, general o por carrera. Se descarga en Excel con el formato del calendario por carreras.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141210,#f1ede7);--soft:light-dark(#5d5750,#b0a89e);--pan:light-dark(#fff,#211e1b);--lin:light-dark(#d3cec6,#3a3530);--acc:light-dark(#b8321a,#ff8064);--bot:light-dark(#141210,#f1ede7);--bott:light-dark(#fff,#141210)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2{margin:0;line-height:1.05;letter-spacing:-.01em}h1{font-size:32px}h2{font-size:22px}
+p{margin:0}button,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.w{padding-inline:max(16px,2.2vw)}.fx{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.scroll{overflow-x:auto}
+.b{min-height:44px;padding:0 16px;border-radius:6px;border:1.5px solid var(--bot);background:none;font-weight:700;display:inline-flex;align-items:center}
+.b.n{background:var(--bot);color:var(--bott)}.b:disabled{opacity:.45;cursor:default}
+.s{font-size:14px;color:var(--soft)}[hidden]{display:none!important}
+#file{position:absolute;width:1px;height:1px;opacity:0}#file:focus-visible+*{outline:3px solid var(--acc)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#cred{background:var(--bot);color:var(--bott);font-size:14px;padding-block:8px}
+header{padding-block:18px 12px;justify-content:space-between}header .fx{flex:0 1 auto}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px}.seg button{min-height:44px;padding:0 14px;border-radius:6px;border:0;background:none;font-weight:500;color:var(--soft)}
+.seg button[aria-pressed=true]{background:var(--pan);color:var(--ink);font-weight:700}
+#arch{padding-bottom:10px}.f{display:inline-flex;align-items:center;gap:6px;background:var(--pan);border-radius:6px;padding-left:12px;font-size:14px;min-height:36px;overflow-wrap:anywhere}
+.f button{border:0;background:none;min-width:40px;min-height:40px;font-size:18px}.f.mal{color:var(--acc);font-weight:700;padding-right:4px}
+#msg{padding-bottom:10px;font-weight:500}#msg.mal{color:var(--acc)}
+</style>
+<p class="w" id="cred">Creado por la Secretaría Académica GOA de Campus Creativo</p>
+<header class="w fx">
+ <div class="fx"><h1>Calendario de salas</h1><div class="seg" id="sedes" role="group" aria-label="Sede"></div></div>
+ <div class="fx">
+  <input type="file" id="file" accept=".xlsx,.xls,.xlsm" multiple><label class="b" for="file" id="subir">Subir Excel</label>
+  <button class="b n" id="baja" hidden>Descargar Excel</button>
+ </div>
+</header>
+<div class="w fx" id="arch" hidden></div>
+<p class="w" id="msg" role="status" hidden></p>
+
+<style>
+#vacio{margin-inline:max(16px,2.2vw);background:var(--pan);border:2px dashed var(--soft);border-radius:10px;padding:clamp(24px,5vw,64px);display:grid;gap:18px;justify-items:start}
+#vacio h2{font-size:clamp(28px,4.4vw,46px);max-width:18ch}#vacio p{max-width:62ch}
+body.arr #vacio,body.arr #cal{outline:3px solid var(--acc);outline-offset:-3px}
+</style>
+<section id="vacio">
+ <h2>Suelta aquí la programación y mira el calendario armado</h2>
+ <p>Puede ser la descarga de una carrera, de varias en distintos archivos o un solo libro con una hoja por carrera. También lee un calendario que ya tengas hecho.</p>
+ <label class="b n" for="file">Elegir archivos</label>
+ <p class="s">El archivo se lee en tu navegador. No se guarda ni se envía a ninguna parte.</p>
+</section>
+
+<style>
+#cal{background:var(--pan)}
+#hojas{display:flex;gap:2px;padding-top:0;background:var(--bg);overflow-x:auto}
+#hojas button{flex:none;border:0;background:none;min-height:44px;padding:0 16px;border-radius:8px 8px 0 0;font-weight:500;white-space:nowrap;display:inline-flex;gap:8px;align-items:center;color:var(--soft)}
+#hojas button[aria-pressed=true]{background:var(--pan);color:var(--ink);font-weight:700}
+#hojas i,.ley i{width:12px;height:12px;border-radius:3px;flex:none;display:inline-block}
+.barra{padding-block:10px;justify-content:space-between}.barra .seg button[aria-pressed=true]{background:var(--bot);color:var(--bott)}
+#q{min-height:44px;width:min(300px,100%);border:1.5px solid var(--lin);border-radius:6px;background:var(--pan);padding:0 12px}
+.gr{overflow:auto;max-height:max(420px,calc(100vh - 210px));border-block:1px solid var(--lin)}
+.gr table{border-collapse:separate;border-spacing:0;table-layout:fixed}
+.gr th,.gr td{border-right:1px solid var(--lin);border-bottom:1px solid var(--lin);padding:0}
+.gr thead th{position:sticky;background:var(--pan);z-index:2;font-size:14px;line-height:1.25;height:46px;padding:4px}
+.gr thead tr.d th{top:0;height:32px;text-align:left}.gr thead tr.d th span{position:sticky;left:92px;padding-left:4px}.gr thead tr.r th{top:0}.gr.sem thead tr.r th{top:32px}
+.gr thead th small{display:block;font-weight:400;color:var(--soft);font-size:13px}
+.gr .h{position:sticky;left:0;z-index:1;background:var(--pan);width:84px;font-size:13px;line-height:1.2;text-align:center;font-weight:400}.gr thead .h{z-index:3!important}.gr .h b{display:block;font-size:20px}
+.gr tbody tr{height:58px}.gr .ini{border-left:2px solid var(--ink)}
+.gr td button{display:flex;flex-direction:column;justify-content:center;gap:2px;width:100%;height:100%;min-height:56px;border:0;padding:6px 8px;text-align:center;font-size:13px;line-height:1.22;color:#141210;overflow:hidden}
+.gr td{height:1px}.gr td button b{font-size:14px;line-height:1.15;overflow-wrap:break-word}.gr td.no button{opacity:.16}.gr td.tp{background:#ff6b5e}.gr td.tp button{background:#ff6b5e;border-bottom:1px solid #141210;height:auto}
+.ley{padding-block:12px 16px;gap:6px 18px;font-size:14px}.ley span{display:inline-flex;gap:7px;align-items:center}
+</style>
+<section id="cal" hidden>
+ <div class="w" id="hojas" role="group" aria-label="Hoja del calendario"></div>
+ <div class="w fx barra"><div class="seg" id="dias" role="group" aria-label="Día"></div><p class="s" id="res"></p><input type="search" id="q" placeholder="Buscar ramo, NRC, docente o sala" aria-label="Buscar en el calendario"></div>
+ <div class="gr" id="gr" tabindex="0" aria-label="Calendario"></div>
+ <div class="w fx ley" id="ley"></div>
+</section>
+
+<style>
+#rev{padding-block:28px 56px;display:grid;gap:10px}
+#rev details{background:var(--pan);border-radius:8px}#rev summary{padding:12px 16px;min-height:48px;cursor:pointer;font-weight:700}#rev summary em{font-style:normal;color:var(--acc)}
+#rev table{border-collapse:collapse;width:100%;font-size:14px}#rev th,#rev td{text-align:left;vertical-align:top;padding:8px 16px;border-top:1px solid var(--lin)}#rev th{font-weight:500;color:var(--soft)}
+#rev .p{padding:0 16px 12px}#rev input{width:20px;height:20px}
+dialog{border:0;border-radius:12px;background:var(--pan);color:var(--ink);padding:22px;width:min(460px,calc(100vw - 32px));max-height:85vh;overflow:auto}dialog::backdrop{background:#0008}
+dialog h2{padding-right:44px;margin-bottom:12px}dialog .x{position:absolute;top:10px;right:10px;border:0;background:none;width:44px;height:44px;font-size:24px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0}dt{color:var(--soft)}dd{margin:0;white-space:pre-line}
+</style>
+<section class="w" id="rev" hidden></section>
+<dialog id="dlg"><button class="x" id="cierra" aria-label="Cerrar">×</button><div id="dc"></div></dialog>
+<script>
+/* Nombres completos de asignaturas que la descarga entrega cortados o sin tildes.
+   Para corregir uno, agrega una línea: "COMO VIENE EN LA DESCARGA": "Como debe quedar". */
+const NOMBRES = {
+ "ARTE CONCEPTUAL Y DES. VISUAL": "Arte Conceptual y Desarrollo Visual",
+ "ARTES VISUALES Y CONTEMPORAN": "Artes Visuales y Contemporan…",
+ "CERÁMICA EN TORNO NIVEL INTERM": "Cerámica en Torno Nivel Interm…",
+ "CONSTRUCCION III: SISTEMAS": "Construcción III: Sistemas",
+ "CRÓNICA Y ESCRITURA DE NO FIC": "Crónica y Escritura de No Ficción",
+ "CULTURA CONTEMPORANEA": "Cultura Contemporánea",
+ "DISEÑO Y EXPERIENCIAS DIGITALE": "Diseño y Experiencias Digitales",
+ "FABRICACIÓN DE CALZADO ARTESA": "Fabricación de Calzado Artesa…",
+ "FOTOLIBRO: IMAGEN, NARRATIVA": "Fotolibro: Imagen y Narrativa",
+ "HERRAM INVESTIGACIÓN CUANTITA": "Herramientas de Investigación Cuantitativa",
+ "HIST Y TEOR DE LA ARQUITECT 2": "Historia y Teorías de la Arquitectura II",
+ "ILUSTRACIÓN ARTÍSTICA / NOVELA": "Ilustración Artística / Novela…",
+ "INNOV PARA LA CREACIÓN DE PROP": "Innovación para la Creación de la Propuesta de Valor",
+ "INTEGRADOR I TAL LABORATORIO": "Integrador I: Taller Laboratorio",
+ "INTELIGENCIA ARTIFICIAL EN D": "Inteligencia Artificial en D…",
+ "INTELIGENCIA ARTIFICIAL, ARTE": "Inteligencia Artificial, Arte…",
+ "METODO DE EDICIÓN CINEMATOGRA": "Método de Edición Cinematográfica",
+ "MODA Y DEBATES CONTEMPORANEOS": "Moda y Debates Contemporáneos",
+ "MODELO DE NEGOCIOS EN VIDEOJ": "Modelo de Negocios en Videoj…",
+ "MOVILIDAD SOSTENIBLE Y REPR": "Movilidad Sostenible y Repr…",
+ "NARRACIONES DE FICCIÓN PARA EL": "Narraciones de Ficción para el…",
+ "PROCESOS Y TÉCNICAS EDITOR": "Procesos y Técnicas Editor…",
+ "PROY TITULO 2: INTEGRADOR III": "Proyecto de Título 2: Integrador III",
+ "PROYECTO DE TIT: INTEGRADOR II": "Proyecto de Título: Integrador II",
+ "PROYECTO TÍTULO 1": "Proyecto de Título 1",
+ "PROYECTOS DE ARTE Y NAT": "Proyectos de Arte y Nat…",
+ "RED INTERNACIONAL DE BIOM": "Red Internacional de Biom…",
+ "RESPONSABILIDAD SOCIAL EDITOR": "Responsabilidad Social Editorial",
+ "SEM DE INVESTIGACIÓN ARTISTICO": "Seminario de Investigación Artística",
+ "SOCIEDAD Y POLÍTICA DEL CHILE": "Sociedad y Política del Chile…",
+ "TAL COMUNI VISUAL 5: INTEGRA I": "Taller de Comunicación Visual 5: Integrador I",
+ "TAL COMUNICACIÓN ESTRATÉGICA": "Taller de Comunicación Estratégica",
+ "TAL DE COMUNICACIÓN VISUAL 1": "Taller de Comunicación Visual 1",
+ "TAL DE COMUNICACIÓN VISUAL 3": "Taller de Comunicación Visual 3",
+ "TAL DE COMUNICACIÓN VISUAL 6": "Taller de Comunicación Visual 6",
+ "TAL DE PROYECTOS PUBLICITARIOS": "Taller de Proyectos Publicitarios y de Negocios",
+ "TAL INTEGRACIÓN CREATIVA ESTRA": "Taller de Integración Creativa Estratégica",
+ "TALL DE PRODUCCIÓN TRANSMEDIA": "Taller de Producción Transmedia",
+ "TALLER 3: USUARIO, CONTEXTO": "Taller 3: Usuario, Contexto…",
+ "TALLER 5: PROYEC INTEGRADOR I": "Taller 5: Proyecto Integrador I",
+ "TALLER CREATIVIDAD Y EMPRESA": "Taller de Creatividad y Empresas",
+ "TALLER DE PRODUCCIÓN PROF.": "Taller de Producción Profesional",
+ "TALLER DE PROY 5: INTEGRADOR I": "Taller de Proyectos 5: Integrador I",
+ "TALLER DE PROY 8: PROFESIONAL": "Taller de Proyectos 8: Profesional",
+ "TALLER PROYEC 6: INVESTIGACIÓN": "Taller de Proyectos 6: Investigación",
+ "TALLER PROYEC 7: INTEGRADOR II": "Taller de Proyectos 7: Integrador II",
+ "TALLER XR Y PROD. EXPERIMENT": "Taller de XR y Producción Experimental"
+};
+if (typeof module !== "undefined") module.exports = NOMBRES;
+</script>
+<script>
+/* Motor del calendario. Todo corre en el navegador.
+   leer(archivos) -> modelos por sede  ·  excel(modelo) -> libro con el formato del calendario por carreras */
+const Core = (() => {
+  const NOM = typeof NOMBRES !== 'undefined' ? NOMBRES : require('./nombres.js');
+  const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  const DC = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  const DCRUDO = { LU: 0, MA: 1, MI: 2, JU: 3, VI: 4, SA: 5 };
+  const HORAS = [[830, 915], [925, 1010], [1020, 1105], [1115, 1200], [1210, 1255], [1305, 1350], [1400, 1445], [1455, 1540], [1550, 1635], [1645, 1730], [1740, 1825], [1835, 1920], [1930, 2015], [2025, 2110], [2120, 2205], [2215, 2300]];
+  const min = x => Math.floor(x / 100) * 60 + x % 100;
+  const hm = x => `${Math.floor(x / 100)}:${String(x % 100).padStart(2, '0')}`;
+  const CARRERAS = { ARQ: 'Arquitectura', AV: 'Artes Visuales', DG: 'Diseño Gráfico', DJD: 'Diseño de Juegos Digitales', DVT: 'Diseño de Vestuario y Textil', PERIO: 'Periodismo', PUB: 'Publicidad', COM: 'Comunes' };
+  const ORDEN = Object.keys(CARRERAS);
+  const PREFIJO = { CARQ: 'ARQ', CFIS: 'ARQ', CART: 'AV', CDGR: 'DG', CDJD: 'DJD', CDVT: 'DVT', CNPE: 'PERIO', CPUB: 'PUB' };
+  // tonos por año, los mismos de los calendarios de Concepción (A) y Santiago (B)
+  const PAL_A = {
+    ARQ: ['#DCE9F8', '#B4D0F0', '#86B3E6', '#5490D6', '#7FA6D0', '#7396BC'], DJD: ['#DFF3DC', '#B5E0AF', '#86C97F', '#55AC53', '#7DB578', '#7DB578'],
+    PUB: ['#FBDDF2', '#F5B0E0', '#EC7FCB', '#D94FB0', '#D07AB6', '#D07AB6'], COM: ['#FFF9D0', '#FFEE94', '#FFDC3D', '#D9B310', '#CCB63E', '#CCB63E']
+  };
+  const BASE_B = { ARQ: '#9DC3E6', AV: '#CDAE88', DG: '#F4A259', DJD: '#B7A3E3', DVT: '#F29CC4', PERIO: '#97CC8C', PUB: '#74CFC6', COM: '#FFE34D' };
+  const mezcla = (hex, f, a) => '#' + [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(v + (a - v) * f).toString(16).padStart(2, '0'); }).join('').toUpperCase();
+  const PAL_B = Object.fromEntries(Object.entries(BASE_B).map(([k, h]) => [k, [mezcla(h, .66, 255), mezcla(h, .4, 255), mezcla(h, .18, 255), h, mezcla(h, .14, 0), mezcla(h, .22, 0)]]));
+  PAL_B.ARQ[0] = '#DEEBF6';
+  PAL_B.COM = ['#FFF7CD', '#FFED8D', '#FFE34D', '#CCB63E', '#CCB63E', '#CCB63E'];
+  const TOPE = '#FF6B5E';
+
+  const str = v => v == null ? '' : String(v).trim();
+  const norm = s => str(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ');
+  const nat = (a, b) => String(a).localeCompare(String(b), 'es', { numeric: true });
+  const uniq = a => [...new Set(a)];
+  const partes = v => str(v).split('/').map(s => s.trim());
+
+  /* ---- textos ---- */
+  const CHICAS = new Set(['de', 'del', 'la', 'las', 'los', 'el', 'y', 'e', 'o', 'a', 'en', 'con', 'para', 'por', 'al', 'su', 'un', 'una']);
+  const FIJAS = new Set(['XR', 'UX', 'UI', 'TV', 'IA', 'BIM', 'CAD', 'VR', 'ARQ']);
+  function titulo(s) {
+    s = str(s).replace(/\s+/g, ' ');
+    if (!s || s !== s.toUpperCase()) return s;
+    return s.split(' ').map((w, i) => {
+      const k = w.replace(/[^\p{L}\p{N}]/gu, '');
+      if (/^[IVX]+$/.test(k) || /\d/.test(k) || FIJAS.has(k)) return w;
+      if (i && !w.includes('.') && CHICAS.has(k.toLowerCase())) return w.toLowerCase();
+      return w.toLowerCase().replace(/(^|[-('’])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+    }).join(' ');
+  }
+  const NOMN = new Map(Object.entries(NOM).map(([k, v]) => [norm(k), v]));
+  const asignatura = s => NOMN.get(norm(s)) || titulo(s);
+  const sinDef = d => !str(d) || /POR\s+DEFINIR/i.test(d);
+  const ENIE = { MUNOZ: 'MUÑOZ', YANEZ: 'YAÑEZ', IBANEZ: 'IBAÑEZ', ORDONEZ: 'ORDOÑEZ', ACUNA: 'ACUÑA' };
+  const nombreLargo = s => sinDef(s) ? 'Por definir' : titulo(str(s).toUpperCase().split(/\s+/).filter(w => w !== 'NULL').map(w => ENIE[w] || w).join(' ')).replace(/ (De|Del|La|Los)(?= )/g, m => m.toLowerCase());
+  // "GONZALO R. ITURRIAGA ATALA" -> "Gonzalo Iturriaga"
+  function nombreCorto(s) {
+    if (sinDef(s)) return 'Por definir';
+    let t = str(s).toUpperCase().split(/\s+/).filter(w => w && w !== 'NULL').map(w => ENIE[w] || w);
+    const g = []; // une "DE LA HUERTA", "SAN MARTIN", "VAN TREEK"
+    for (let i = 0; i < t.length; i++) {
+      let w = t[i];
+      if (/^(DE|DEL|SAN|SANTA|VAN|VON|LA|LOS|DI|DA|DU|MC|MAC)$/.test(w) && i) while (i + 1 < t.length && /(^| )(DE|DEL|SAN|SANTA|VAN|VON|LA|LAS|LOS|DI|DA|DU|MC|MAC)$/.test(w)) w += ' ' + t[++i];
+      g.push(w);
+    }
+    const ini = g.findIndex((w, i) => i && /^\p{L}\.$/u.test(w));
+    let nom, ape;
+    if (ini > 0) { nom = g.slice(0, ini); ape = g.slice(ini + 1); }
+    else { const n = g.length <= 3 ? 1 : g.length - 2; nom = g.slice(0, n); ape = g.slice(n); }
+    if (ape.length > 1 && /^DE LA /.test(ape[0]) && nom.length > 2) ape = [nom.pop() + ' ' + ape[0]];
+    if (nom.length > 1 && nom[nom.length - 1] === 'GARCIA' && ape[0] === 'HUIDOBRO') ape = [nom.pop() + ' HUIDOBRO'];
+    const doble = nom.length > 1 && (/^(MAR[IÍ]A|JOS[EÉ]|MARY)$/.test(nom[0]) || (nom[0] === 'ANA' && /^MAR[IÍ]A$/.test(nom[1])) || (nom[0] === 'JUAN' && /^(PABLO|MANUEL|JOS[EÉ]|CARLOS|RICARDO|FRANCISCO|ANTONIO)$/.test(nom[1])));
+    const cap = w => w.split(' ').map((x, i, a) => a.length > 2 && i < a.length - 1 && /^(DE|LA|LOS|DEL)$/.test(x) ? x.toLowerCase() : titulo(x)).join(' ');
+    const n2 = doble ? titulo(nom[0]) + ' ' + (/^DEL? /.test(nom[1]) ? nom[1].split(' ').map(x => /^(DEL?|LAS?|LOS)$/.test(x) ? x.toLowerCase() : titulo(x)).join(' ') : titulo(nom[1])) : titulo(nom[0]);
+    return (n2 + ' ' + (ape[0] ? cap(ape[0]) : '')).trim();
+  }
+  const carreraDe = codigo => PREFIJO[str(codigo).toUpperCase().match(/^[A-ZÑ]+/)?.[0]] || 'COM';
+  const ROM = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
+  const bloqueBC = codigo => { const m = str(codigo).match(/^CCCR(\d)P\d/i); return m ? ROM[+m[1]] : ''; };
+  function anioDe(codigo, nivel) {
+    const bc = str(codigo).match(/^CCCR(\d)P\d/i);
+    if (bc) return +bc[1] >= 4 ? '4°' : '3°';
+    const m = str(nivel).match(/(\d+)\s*SEM/i);
+    return m ? Math.ceil(+m[1] / 2) + '°' : '1°';
+  }
+
+  // sin dato de nivel, el año sale del código (malla innovada)
+  const ANIO = { CCCR100: 1, CCCR102: 2, CCCR301: 2, CCCR303: 3, ING119: 2, ING239: 3, CFIS422: 2 };
+  function anioCod(cod) {
+    if (bloqueBC(cod)) return anioDe(cod, '');
+    const n = +(cod.match(/\d{3}$/) || [0])[0], x = n % 100;
+    return (ANIO[cod] || (carreraDe(cod) === 'COM' || !n ? 1 : n >= 100 ? Math.min(6, Math.ceil(x / 2)) : x <= 6 ? 1 : x <= 10 ? 2 : x <= 12 ? 3 : 4)) + '°';
+  }
+
+  /* ---- sedes ---- */
+  function sedeDe(campus, archivo, edificios = []) {
+    const c = norm(campus);
+    if (/CONCEP/.test(c)) return 'Concepción'; if (/VINA/.test(c)) return 'Viña del Mar'; if (/CREATIVO|SANTIAGO/.test(c)) return 'Santiago';
+    const e = edificios.join(' ').toUpperCase();
+    if (/\bCR\d/.test(e)) return 'Santiago'; if (/\bT\d\b/.test(e)) return 'Concepción'; if (/\bV[RM]\b/.test(e)) return 'Viña del Mar';
+    const f = norm(archivo).replace(/[^A-Z]/g, ' ');
+    if (/\b(CCP|CON|CONCE|CONCEPCION)\b/.test(f)) return 'Concepción'; if (/\b(CCR|SCL|SANTIAGO)\b/.test(f)) return 'Santiago'; if (/\b(VIN|VINA)\b/.test(f)) return 'Viña del Mar';
+    return 'Sin sede';
+  }
+  const esExterna = (sala, edif) => /^SAL\s?\d/i.test(sala) && !/^CR\d/i.test(edif);
+
+  /* ---- lectura: descarga cruda ---- */
+  function filasCrudas(hojas, archivo, orden) {
+    const out = [];
+    for (const h of hojas) {
+      const hi = h.filas.findIndex(r => r && r.some(c => norm(c) === 'NRC') && r.some(c => norm(c) === 'HORARIO') && r.some(c => norm(c) === 'SALA') && r.some(c => norm(c) === 'MATERIA'));
+      if (hi < 0) continue;
+      const H = h.filas[hi].map(norm), c = n => H.indexOf(n);
+      const K = { campus: 'CAMPUS', periodo: 'PERIODO', materia: 'MATERIA', curso: 'CURSO', sec: 'SECCION', nrc: 'NRC', lc: 'LISTAS CRUZADAS', lcid: 'ID LISTAS CRUZADAS', prof: 'NOMBRE PROFESOR', asig: 'NOMBRE ASIGNATURA', tipo: 'TIPO ACTIVIDAD', mod: 'MODALIDAD', hor: 'HORARIO', vac: 'VACANTES', edif: 'EDIFICIO', sala: 'SALA', cap: 'CAPACIDAD SALA', restr: 'RESTRIC. DESC.PROGRAMA', nivel: 'NIVEL DEL PROGRAMA' };
+      const ix = Object.fromEntries(Object.entries(K).map(([k, n]) => [k, c(n)]));
+      const filas = [];
+      for (const r of h.filas.slice(hi + 1)) {
+        if (!r || !str(r[ix.nrc])) continue;
+        const o = {}; for (const k in ix) o[k] = ix[k] < 0 ? '' : str(r[ix[k]]);
+        o.codigo = (o.materia + (/^\d+$/.test(o.curso) ? o.curso.padStart(3, '0') : o.curso)).toUpperCase();
+        if (/^(FGTS|CEG)/.test(o.codigo)) o.codigo = (o.materia + o.curso).toUpperCase();
+        filas.push(o);
+      }
+      // de qué carrera es la hoja: la que más se repite entre sus códigos propios
+      const n = {}; for (const f of filas) { const k = carreraDe(f.codigo); if (k !== 'COM') n[k] = (n[k] || 0) + 1; }
+      const propias = Object.keys(n);
+      for (const f of filas) out.push({ ...f, archivo, orden, hoja: propias.length === 1 ? propias[0] : '' });
+    }
+    return out;
+  }
+  function tramos(hor) { // ".Lu 1210 - 1255 / .Ju 0925 - 1200"
+    return partes(hor).map(s => { const m = norm(s).match(/([A-Z]{2})[A-Z]*\.?\s*(\d{3,4})\s*-\s*(\d{3,4})/); return m && m[1] in DCRUDO ? { d: DCRUDO[m[1]], a: min(+m[2]), z: min(+m[3]) } : null; });
+  }
+  function clasesDeCrudo(filas) {
+    // si un NRC viene en varios archivos, manda el último que se subió
+    const ult = new Map(); for (const f of filas) ult.set(f.nrc, Math.max(ult.get(f.nrc) ?? -1, f.orden));
+    const hojas = new Map(); for (const f of filas) { if (!hojas.has(f.nrc)) hojas.set(f.nrc, new Set()); if (f.hoja) hojas.get(f.nrc).add(f.hoja); }
+    const grupos = new Map();
+    for (const f of filas) {
+      if (f.orden !== ult.get(f.nrc)) continue;
+      const k = norm(f.lc) === 'SI' ? (f.lcid ? `X${f.lcid}|${f.sec}` : `Y${f.materia}|${f.sec}|${f.asig.replace(/\d+$/, '')}`) : 'N' + f.nrc;
+      if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(f);
+    }
+    const out = [];
+    for (const fs of grupos.values()) {
+      const por = new Map(); for (const f of fs) if (!por.has(f.nrc)) por.set(f.nrc, f);
+      const cab = [...por.values()].sort((a, b) => nat(a.codigo, b.codigo));
+      const main = fs.filter(f => !norm(f.tipo).startsWith('APOYO')), usar = main.length ? main : fs;
+      const largos = uniq(main.flatMap(f => partes(f.prof)).filter(Boolean).map(nombreLargo));
+      if (!largos.length) largos.push('Por definir');
+      const nombres = uniq(cab.map(f => asignatura(f.asig)));
+      let nombre = nombres[0]; const m = nombres.map(n => n.match(/^(.*) (\d+)$/));
+      if (nombres.length > 1) nombre = m.every(x => x && x[1] === m[0][1]) ? `${m[0][1]} ${m.map(x => x[2]).join('+')}` : nombres.join(' / ');
+      const cod = cab[0].codigo, car = carreraDe(cod);
+      const mod = titulo(usar[0].mod || 'PRESENCIAL').replace(/^E-learning$/i, 'E-learning');
+      const celdas = new Map(); let raro = 0;
+      for (const f of usar) {
+        const S = partes(f.sala), E = partes(f.edif), C = partes(f.cap);
+        tramos(f.hor).forEach((t, i) => {
+          if (!t) { if (str(f.hor)) raro++; return; }
+          const sala = (S[i] ?? S[0] ?? '').toUpperCase(), edif = (E[i] ?? E[0] ?? '').toUpperCase(), cap = /^\d{1,3}$/.test(C[i] ?? C[0]) ? +(C[i] ?? C[0]) : '';
+          HORAS.forEach(([a, z], b) => { if (t.a < min(z) && t.z > min(a)) celdas.set(`${t.d}|${b}|${edif}|${sala}`, { d: t.d, b, sala, edif, cap }); });
+        });
+      }
+      const usos = juntar([...celdas.values()]);
+      const virtual = /VIRTUAL|E-?LEARNING/.test(norm(mod));
+      for (const u of usos) if (!u.sala) { u.sala = virtual ? 'VIRTUAL' : 'Sin sala'; u.edif = ''; }
+      const h = uniq(cab.flatMap(f => [...hojas.get(f.nrc)]));
+      const restr = car === 'COM' ? ORDEN.filter(k => k !== 'COM' && cab.some(f => partes(norm(f.restr)).includes(norm(CARRERAS[k])))) : [];
+      out.push({
+        car, anio: anioDe(cod, cab[0].nivel), cods: uniq(cab.map(f => f.codigo)), nombre, nrcs: cab.map(f => f.nrc), secs: uniq(cab.map(f => f.sec)),
+        docs: largos.map(nombreCorto), largos, vac: cab.reduce((a, f) => a + (+f.vac || 0), 0), mod, usos,
+        en: car === 'COM' ? (h.length ? h : restr) : [car], obs: '', prop: '', raro,
+        fuera: !usos.length || usos.some(u => u.d === 5) || usos.every(u => u.sala === 'Sin sala') || /WORKSHOP/i.test(nombre)
+      });
+    }
+    return out;
+  }
+  function juntar(cs) { // celdas sueltas -> tramos continuos por sala
+    cs.sort((a, b) => a.d - b.d || nat(a.edif + a.sala, b.edif + b.sala) || a.b - b.b);
+    const out = [];
+    for (const c of cs) { const u = out[out.length - 1]; if (u && u.d === c.d && u.sala === c.sala && u.edif === c.edif && u.b2 === c.b - 1) u.b2 = c.b; else if (!(u && u.d === c.d && u.sala === c.sala && u.edif === c.edif && u.b2 === c.b)) out.push({ d: c.d, b1: c.b, b2: c.b, sala: c.sala, edif: c.edif, cap: c.cap ?? '' }); }
+    return out.sort((a, b) => a.d - b.d || a.b1 - b.b1);
+  }
+
+  /* ---- lectura: calendario ya armado ---- */
+  function grilla(h) {
+    const hi = h.filas.findIndex(r => r && /^BLOQUES?$/.test(norm(r[0])) && /^HORARIOS?$/.test(norm(r[1])));
+    if (hi < 0) return null;
+    const cols = []; let dia = -1; const arriba = h.filas[hi - 1] || [];
+    h.filas[hi].forEach((v, c) => {
+      const da = DIAS.findIndex(x => norm(x) === norm(arriba[c])); if (da >= 0) dia = da;
+      if (c < 2 || !str(v)) return;
+      let t = str(v); const p = t.split('·'); let d = dia;
+      if (p.length > 1) { d = DC.findIndex(x => norm(x) === norm(p[0])); t = p.slice(1).join('·').trim(); }
+      const m = t.match(/^(.*?)\s*\((\w+)\)$/);
+      if (d >= 0) cols.push({ c, d, sala: (m ? m[1] : t).toUpperCase(), edif: m ? m[2] : '' });
+    });
+    const filas = [];
+    for (let r = hi + 1; r < h.filas.length; r++) { const n = parseInt(h.filas[r]?.[0], 10); if (!(n >= 1 && n <= HORAS.length)) { if (filas.length) break; continue; } filas.push({ r, b: n - 1 }); }
+    return cols.length && filas.length ? { cols, filas } : null;
+  }
+  function tabla(hojas, nombre, clave) {
+    const h = hojas.find(x => norm(x.nombre) === nombre); if (!h) return [];
+    const hi = h.filas.findIndex(r => r && r.some(c => norm(c) === clave)); if (hi < 0) return [];
+    const H = h.filas[hi].map(norm);
+    return h.filas.slice(hi + 1).filter(r => r && r.some(v => str(v))).map(r => Object.fromEntries(H.map((k, i) => [k, str(r[i])])));
+  }
+  function clasesDeCalendario(hojas) {
+    const gs = hojas.map(h => ({ h, g: grilla(h) })).filter(x => x.g);
+    if (!gs.length) return null;
+    const gen = gs.find(x => norm(x.h.nombre) === 'CALENDARIO GENERAL') || gs.find(x => /^CALENDARIO/.test(norm(x.h.nombre)));
+    const nom2 = new Map(Object.entries(CARRERAS).map(([k, v]) => [norm(v), k]));
+    const det = new Map(), pd = new Map(), largo = new Map(), salas = new Map();
+    const nrcs = s => str(s).split('/').map(x => x.trim()).filter(Boolean);
+    const detF = tabla(hojas, 'DETALLE', 'NRC');
+    for (const r of detF) for (const n of nrcs(r.NRC)) { if (!det.has(n)) det.set(n, r); }
+    for (const r of tabla(hojas, 'DOCENTES POR DEFINIR', 'NRC')) for (const n of nrcs(r.NRC)) pd.set(n, r);
+    for (const r of tabla(hojas, 'PROFESORES', 'NRC')) for (const n of nrcs(r.NRC)) { if (!largo.has(n)) largo.set(n, []); largo.get(n).push(r.DOCENTE); }
+    for (const r of tabla(hojas, 'USO DE SALAS', 'SALA')) if (r.SALA && r.EDIFICIO) salas.set(r.SALA.toUpperCase() + '|' + r.EDIFICIO, r);
+    const edifDe = s => [...salas.values()].find(r => r.SALA.toUpperCase() === s)?.EDIFICIO || '';
+    const cls = new Map();
+    const leer = (x, car) => {
+      for (const co of x.g.cols) for (const f of x.g.filas) {
+        const v = str(x.h.filas[f.r]?.[co.c]); if (!v) continue;
+        for (const p of v.split(/\n\s*\n/)) {
+          let L = p.split('\n').map(s => s.trim()).filter(Boolean); if (/^BLOQUE DE CONOC/i.test(L[0])) L = L.slice(1);
+          if (!L.length) continue;
+          const li = L.findIndex(s => /^NRC\b/i.test(s)), m = li >= 0 ? L[li].match(/^NRC\s*(.*?)\s*\/?\s*SEC\.?\s*(.*)$/i) : null;
+          const ns = m ? nrcs(m[1]) : [], sec = m ? nrcs(m[2]) : [], cods = li > 1 ? nrcs(L[1]) : [];
+          let docs = li >= 0 ? L.slice(li + 1) : [], ext = '';
+          if (docs.length && /^[A-ZÑ]{2,5}\s?\d{2,4}$/.test(docs[docs.length - 1])) ext = docs.pop();
+          const k = ns.length && !/^X+$/i.test(ns[0]) ? ns.join('/') : norm(L[0]) + '|' + cods + '|' + sec + '|' + co.d;
+          let o = cls.get(k);
+          if (!o) cls.set(k, o = { nombre: L[0], cods, nrcs: ns, secs: sec, docs: docs.length ? docs.map(d => sinDef(d) || /^PROFESOR \d/i.test(d) ? 'Por definir' : d) : ['Por definir'], cel: [], hojas: new Set() });
+          if (car) o.hojas.add(car);
+          else {
+            const virt = co.sala === 'VIRTUAL', sala = /EXT/.test(co.sala) && ext ? ext : co.sala;
+            o.cel.push({ d: co.d, b: f.b, sala, edif: virt ? '' : co.edif || edifDe(sala) || det.get(ns[0])?.EDIFICIO || (/EXT/.test(co.sala) ? 'EXT' : ''), cap: '' });
+          }
+        }
+      }
+    };
+    if (gen) leer(gen, ''); else for (const x of gs) leer(x, '');
+    for (const x of gs) { const k = norm(x.h.nombre); if (x !== gen && CARRERAS[k]) leer(x, k); }
+    const out = [];
+    const armar = (o, d, fuera) => {
+      const cod = o.cods[0] || '', car = nom2.get(norm(d?.CARRERA)) || carreraDe(cod), q = pd.get(o.nrcs[0]);
+      const L = largo.get(o.nrcs[0]) || [];
+      for (const u of o.usos) { const r = salas.get(u.sala + '|' + u.edif); if (r && +r.CAPACIDAD) u.cap = +r.CAPACIDAD; }
+      return { car, anio: str(d?.['ANO']) || anioCod(cod), cods: o.cods, nombre: o.nombre, nrcs: o.nrcs, secs: o.secs, docs: o.docs,
+        largos: o.docs.map(x => L.find(y => nombreCorto(y) === x || y === x) || x), vac: +d?.VACANTES || 0, mod: d?.MODALIDAD || (o.usos.some(u => u.sala === 'VIRTUAL') ? 'Virtual' : 'Presencial'), usos: o.usos,
+        en: car === 'COM' ? [...(o.hojas || [])] : [car], obs: q?.OBSERVACION && !/no va en el cal/i.test(q.OBSERVACION) ? q.OBSERVACION : '', prop: q?.['DOCENTE PROPUESTO'] || '', raro: 0, fuera };
+    };
+    const vistos = new Set();
+    for (const o of cls.values()) { if (!o.cel.length) continue; o.usos = juntar(o.cel); o.nrcs.forEach(n => vistos.add(n)); out.push(armar(o, det.get(o.nrcs[0]), false)); }
+    const resto = new Map(); // lo que está en Detalle pero no en el calendario
+    for (const r of detF) { if (nrcs(r.NRC).some(n => vistos.has(n))) continue; if (!resto.has(r.NRC)) resto.set(r.NRC, []); resto.get(r.NRC).push(r); }
+    for (const rs of resto.values()) {
+      const r = rs[0], usos = rs.map(x => { const m = x.BLOQUES.match(/\d+/g) || [1]; return { d: DIAS.findIndex(d => norm(d) === norm(x.DIA)), b1: m[0] - 1, b2: (m[1] || m[0]) - 1, sala: x.SALA, edif: /[A-Z0-9]/.test(x.EDIFICIO || '') ? x.EDIFICIO : '', cap: '' }; }).filter(u => u.d >= 0);
+      out.push(armar({ nombre: r.ASIGNATURA, cods: nrcs(r.CODIGO), nrcs: nrcs(r.NRC), secs: nrcs(r.SECCION), docs: nrcs(r.DOCENTE).map(d => sinDef(d) ? 'Por definir' : d), usos }, r, true));
+    }
+    return out;
+  }
+
+  /* ---- modelos por sede ----
+     archivos: [{nombre, hojas:[{nombre, filas}]}] en el orden en que se subieron */
+  function leer(archivos) {
+    const crudas = new Map(), cal = new Map(), info = [];
+    let periodo = '';
+    archivos.forEach((a, i) => {
+      const fs = filasCrudas(a.hojas, a.nombre, i);
+      if (fs.length) {
+        for (const f of fs) { const s = sedeDe(f.campus, a.nombre, [f.edif]); if (!crudas.has(s)) crudas.set(s, []); crudas.get(s).push(f); periodo = f.periodo || periodo; }
+        info.push({ nombre: a.nombre, tipo: 'descarga', sede: sedeDe(fs[0].campus, a.nombre, [fs[0].edif]), n: new Set(fs.map(f => f.nrc)).size }); return;
+      }
+      const cs = clasesDeCalendario(a.hojas);
+      if (cs && cs.length) {
+        const s = sedeDe('', a.nombre, cs.flatMap(c => c.usos.map(u => u.edif))); cal.set(s, [...(cal.get(s) || []), ...cs]);
+        info.push({ nombre: a.nombre, tipo: 'calendario', sede: s, n: cs.length }); return;
+      }
+      info.push({ nombre: a.nombre, tipo: 'error', n: 0 });
+    });
+    const p2 = archivos.map(a => a.nombre.match(/20\d{2}[1-3]0/)?.[0]).find(Boolean);
+    const out = new Map();
+    for (const s of new Set([...crudas.keys(), ...cal.keys()])) {
+      const cr = clasesDeCrudo(crudas.get(s) || []), ya = new Set(cr.flatMap(c => c.nrcs));
+      const clases = [...cr];
+      for (const c of cal.get(s) || []) { if (c.nrcs.some(n => ya.has(n))) continue; c.nrcs.forEach(n => /^\d+$/.test(n) && ya.add(n)); clases.push(c); }
+      out.set(s, modelo({ sede: s, periodo: periodo || p2 || '', clases }));
+    }
+    return { modelos: out, info };
+  }
+
+  const RANGO = ['TAL', 'SAL', 'AUD', 'COM', 'LAB', 'MAC', 'ETV', 'MED'];
+  const rango = s => { const i = RANGO.indexOf(s.slice(0, 3)); return i < 0 ? 99 : i; };
+  const MALLA = ['FGTS11', 'CEGPC13', 'CCCR100', 'CCCR102', 'ING119', 'CCCR301'], rCom = c => { const i = MALLA.indexOf(c.cods[0]); return i < 0 ? { ING239: 10, CCCR303: 11 }[c.cods[0]] || 9 : i; };
+  function modelo({ sede, periodo, clases }) {
+    const cars = ORDEN.filter(k => clases.some(c => c.car === k)), propias = cars.filter(k => k !== 'COM');
+    for (const c of clases) if (c.car === 'COM') { c.en = (c.en || []).filter(k => propias.includes(k)); if (!c.en.length) c.en = propias.slice(); }
+    clases.sort((a, b) => ORDEN.indexOf(a.car) - ORDEN.indexOf(b.car) || nat(a.anio, b.anio) || rCom(a) - rCom(b) || nat(a.cods[0] || a.nombre, b.cods[0] || b.nombre) || nat(a.secs[0] || '', b.secs[0] || ''));
+    const M = { sede, periodo, clases, cars, propias, porAnio: propias.length <= 3 && propias.every(k => PAL_A[k]) };
+    M.pal = M.porAnio ? PAL_A : PAL_B;
+    M.base = k => M.porAnio ? PAL_A[k][2] : BASE_B[k];
+    M.tono = c => (M.pal[c.car] || PAL_B.COM)[Math.min(5, (parseInt(c.anio, 10) || 1) - 1)];
+    const S = new Map(); let nb = 12;
+    clases.forEach((c, i) => { c.i = i; if (!c.fuera) for (const u of c.usos) { nb = Math.max(nb, u.b2 + 1); const t = tipo(u); if (t === 'sala') { const k = u.edif + '|' + u.sala, x = S.get(k); if (!x) S.set(k, { k, sala: u.sala, edif: u.edif, cap: u.cap }); else if (x.cap === '' && u.cap !== '') x.cap = u.cap; } } });
+    M.salas = [...S.values()].sort((a, b) => nat(a.edif, b.edif) || rango(a.sala) - rango(b.sala) || nat(a.sala, b.sala));
+    const ed = new Set(M.salas.map(s => s.edif).filter(Boolean)).size > 1;
+    M.salas.forEach(s => s.rot = ed && s.edif ? `${s.sala} (${s.edif})` : s.sala);
+    M.nb = nb;
+    M.topes = []; const oc = new Map();
+    for (const c of clases) if (!c.fuera) for (const u of c.usos) if (tipo(u) === 'sala') for (let b = u.b1; b <= u.b2; b++) { const k = `${u.d}|${u.edif}|${u.sala}|${b}`; if (!oc.has(k)) oc.set(k, []); if (!oc.get(k).includes(c)) oc.get(k).push(c); }
+    M.oc = oc; const vt = new Map();
+    for (const [k, cs] of oc) if (cs.length > 1) { const [d, e, s, b] = k.split('|'), g = `${d}|${e}|${s}|${cs.map(c => c.i)}`; let t = vt.get(g); if (t && t.b2 === b - 1) t.b2 = +b; else if (t) M.topes.push(t = { ...t, b1: +b, b2: +b }); else { t = { d: +d, edif: e, sala: s, b1: +b, b2: +b, cs }; vt.set(g, t); M.topes.push(t); } }
+    M.topes.sort((a, b) => a.d - b.d || nat(a.sala, b.sala));
+    const st = new Set(M.topes.flatMap(t => t.cs)); clases.forEach(c => c.tope = st.has(c));
+    M.usoSala = s => { let n = 0; for (let d = 0; d < 5; d++) for (let b = 0; b < 12; b++) if (oc.has(`${d}|${s.edif}|${s.sala}|${b}`)) n++; return n; };
+    M.uso = M.salas.length ? M.salas.reduce((a, s) => a + M.usoSala(s), 0) / (M.salas.length * 60) : 0;
+    return M;
+  }
+  const tipo = u => /VIRTUAL/i.test(u.sala) ? 'virtual' : /^SIN SALA$/i.test(u.sala) ? 'sin' : /EXT/i.test(u.sala + u.edif) || esExterna(u.sala, u.edif) ? 'ext' : 'sala';
+
+  /* columnas de una hoja: general (todas las salas todos los días) o de una carrera (solo las que usa) */
+  function columnas(M, car) {
+    const es = c => !c.fuera && (!car || c.car === car || (c.car === 'COM' && c.en.includes(car)));
+    const cols = []; const hay = {};
+    for (const c of M.clases) if (es(c)) for (const u of c.usos) hay[tipo(u)] = 1;
+    for (let d = 0; d < 5; d++) {
+      const hoy = []; for (const c of M.clases) if (es(c)) for (const u of c.usos) if (u.d === d) hoy.push({ c, u, t: tipo(u) });
+      for (const s of M.salas) { const it = hoy.filter(x => x.t === 'sala' && x.u.sala === s.sala && x.u.edif === s.edif); if (it.length || !car) cols.push({ d, rot: s.rot, s, it }); }
+      for (const [t, rot] of [['ext', 'SALA EXT'], ['sin', 'SIN SALA'], ['virtual', 'VIRTUAL']]) {
+        const pistas = [];
+        for (const x of hoy.filter(x => x.t === t).sort((a, b) => a.u.b1 - b.u.b1 || nat(a.c.cods[0], b.c.cods[0]) || a.c.i - b.c.i)) { let p = pistas.find(p => p[p.length - 1].u.b2 < x.u.b1); if (!p) pistas.push(p = []); p.push(x); }
+        if (!pistas.length && !car && hay[t]) pistas.push([]);
+        for (const it of pistas) cols.push({ d, rot, s: null, it });
+      }
+    }
+    return cols;
+  }
+  function texto(c, u) {
+    const bc = bloqueBC(c.cods[0]);
+    return [...(bc ? [`BLOQUE DE CONOCIMIENTO ${bc}`] : []), c.nombre, c.cods.join(' / '), `NRC ${c.nrcs.join(' / ')} / SEC. ${c.secs.join(' / ')}`, ...c.docs, ...(u && tipo(u) === 'ext' && !/EXT/.test(u.sala) ? [u.sala] : [])].filter(Boolean).join('\n');
+  }
+  const hora = (b1, b2) => `${hm(HORAS[b1][0])} - ${hm(HORAS[b2][1])}`;
+  const bloques = (b1, b2) => b1 === b2 ? `${b1 + 1}` : `${b1 + 1} al ${b2 + 1}`;
+  // TAL y LAB del mismo día se leen como un solo horario
+  const horario = c => { const m = new Map(); for (const u of c.usos) { const x = m.get(u.d); if (x) { x.a = Math.min(x.a, u.b1); x.z = Math.max(x.z, u.b2); } else m.set(u.d, { a: u.b1, z: u.b2 }); } return [...m].map(([d, x]) => `${DIAS[d]} ${hora(x.a, x.z)}`).join('\n'); };
+  const falta = c => c.docs.every(d => d === 'Por definir') ? 'Docente' : c.docs.includes('Por definir') ? 'Segundo docente' : '';
+
+  /* ---- Excel ---- */
+  const L = n => { let s = ''; while (n > 0) { s = String.fromCharCode(65 + (n - 1) % 26) + s; n = Math.floor((n - 1) / 26); } return s; };
+  const argb = h => 'FF' + h.slice(1).toUpperCase(), pinta = h => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: argb(h) } });
+  function excel(M, ExcelJS) {
+    const wb = new ExcelJS.Workbook(); wb.creator = 'GOA Campus Creativo';
+    const N = { argb: 'FF000000' }, fino = { style: 'thin', color: N }, med = { style: 'medium', color: N }, G = { style: 'thin', color: { argb: 'FFBFBFBF' } };
+    const cen = { horizontal: 'center', vertical: 'middle', wrapText: true }, num = v => /^\d+$/.test(v) ? +v : v;
+    const caja = b => ({ left: b, right: b, top: b, bottom: b });
+    const hoja = (nombre, car) => {
+      const ws = wb.addWorksheet(nombre, { views: [{ state: 'frozen', xSplit: 2, ySplit: 2, zoomScale: car ? 70 : 75, showGridLines: false }], pageSetup: { orientation: 'landscape', paperSize: 8, fitToPage: true, fitToWidth: 1, fitToHeight: 1 }, properties: car ? { tabColor: { argb: argb(M.base(car)) } } : {} });
+      const cols = columnas(M, car), nb = M.nb;
+      ws.getColumn(1).width = 12.7; ws.getColumn(2).width = 18.7; cols.forEach((_, i) => ws.getColumn(i + 3).width = 33.5);
+      const pon = (r, c, v, sz, borde, fill) => { const x = ws.getCell(r, c); x.value = v; x.font = { name: 'Calibri', size: sz, bold: true }; x.alignment = cen; x.border = borde; if (fill) x.fill = pinta(fill); return x; };
+      pon(1, 1, null, 18, caja(med)); pon(1, 2, null, 18, caja(med)); pon(2, 1, 'Bloques', 14, caja(med)); pon(2, 2, 'Horarios', 14, caja(med));
+      let ini = 0;
+      cols.forEach((c, i) => {
+        const pri = !i || cols[i - 1].d !== c.d, ult = i === cols.length - 1 || cols[i + 1].d !== c.d;
+        pon(1, i + 3, null, 36, caja(med)); if (pri) { ini = i; ws.getCell(1, i + 3).value = DIAS[c.d].toUpperCase(); }
+        if (ult && i > ini) ws.mergeCells(1, ini + 3, 1, i + 3);
+        pon(2, i + 3, `${DC[c.d]} · ${c.rot}`, 16, { left: pri ? med : fino, right: ult ? med : fino, top: med, bottom: med }, '#EDEDED');
+        for (let b = 0; b < nb; b++) {
+          const x = ws.getCell(b + 3, i + 3), it = c.it.filter(y => y.u.b1 <= b && y.u.b2 >= b);
+          x.border = { left: pri ? med : fino, right: ult ? med : fino, top: fino, bottom: b === nb - 1 ? med : fino };
+          if (!it.length) continue;
+          x.value = it.map(y => texto(y.c, y.u)).join('\n\n'); x.font = { name: 'Arial Narrow', size: it.length > 1 ? 10 : 14 }; x.alignment = cen;
+          x.fill = pinta(it.length > 1 ? TOPE : car || M.porAnio ? M.tono(it[0].c) : M.base(it[0].c.car));
+        }
+      });
+      ws.getRow(1).height = 60; ws.getRow(2).height = 26;
+      for (let b = 0; b < nb; b++) { pon(b + 3, 1, String(b + 1), 36, caja(med)); pon(b + 3, 2, hora(b, b), 14, caja(med)); ws.getRow(b + 3).height = 150; }
+      let r = nb + 4; const ley = (r, c, v, f, b) => { const x = ws.getCell(r, c); x.value = v; x.font = { name: 'Arial Narrow', size: 14, bold: !!b }; x.alignment = cen; x.border = caja(fino); x.fill = pinta(f); ws.getRow(r).height = 30; };
+      if (car || M.porAnio) for (const k of car ? [car, ...(M.cars.includes('COM') ? ['COM'] : [])] : M.cars) {
+        ley(r, 3, CARRERAS[k], M.base(k), 1);
+        uniq(M.clases.filter(c => c.car === k && !c.fuera && (!car || k === car || c.en.includes(car))).map(c => c.anio)).sort().forEach((a, i) => ley(r, 4 + i, `${a} año`, M.tono({ car: k, anio: a })));
+        r++;
+      } else { ley(r, 3, 'Color por carrera', '#EDEDED', 1); M.cars.forEach((k, i) => ley(r, 4 + i, CARRERAS[k], M.base(k), 1)); r++; }
+      if (M.topes.some(t => !car || t.cs.some(c => c.car === car || c.en.includes(car)))) ley(r, 3, 'Tope de sala', TOPE, 1);
+      return cols;
+    };
+    const gen = hoja('Calendario General', ''); M.propias.forEach(k => hoja(k, k));
+
+    const lista = (nombre, cab, anchos, filas) => {
+      const ws = wb.addWorksheet(nombre, { views: [{ state: 'frozen', ySplit: 1 }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+      anchos.forEach((w, i) => ws.getColumn(i + 1).width = w);
+      ws.addRow(cab); filas.forEach(f => ws.addRow(f.v));
+      ws.eachRow((row, i) => { let alto = 1; for (let c = 1; c <= cab.length; c++) { const x = row.getCell(c); x.font = { name: 'Arial', size: 10, bold: i === 1, color: { argb: i === 1 ? 'FFFFFFFF' : 'FF000000' } }; x.alignment = { vertical: 'middle', wrapText: true }; x.border = caja(G); if (i === 1) x.fill = pinta('#4F81BD'); alto = Math.max(alto, String(x.value ?? '').split('\n').length, Math.ceil(String(x.value ?? '').length / anchos[c - 1])); } if (i > 1) row.getCell(1).fill = pinta(M.base(filas[i - 2].c.car)); if (alto > 1) row.height = 14 * alto; });
+      ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(1, ws.rowCount), column: cab.length } };
+    };
+    const id = c => [c.cods.join(' / '), c.nombre, c.nrcs.join(' / '), num(c.secs.join(' / '))];
+    const obs = c => c.fuera ? 'No va en el calendario' : c.tope ? 'Tope de sala' : null;
+    lista('Detalle', ['Carrera', 'Año', 'Código', 'Asignatura', 'NRC', 'Sección', 'Día', 'Bloques', 'Horario', 'Sala', 'Edificio', 'Docente', 'Vacantes', 'Modalidad', 'Observación'], [26.7, 7.7, 20.7, 44.7, 15.7, 9.7, 12.7, 10.7, 15.7, 11.7, 10.7, 44.7, 10.7, 13.7, 24.7],
+      M.clases.flatMap(c => (c.usos.length ? c.usos : [null]).map(u => ({ c, v: [CARRERAS[c.car], c.anio, ...id(c), u ? DIAS[u.d] : '—', u ? bloques(u.b1, u.b2) : '—', u ? hora(u.b1, u.b2) : '—', u ? u.sala : '—', u && u.edif && u.edif !== 'EXT' ? u.edif : '—', c.docs.join(' / '), c.vac, c.mod, obs(c)] }))));
+    lista('Docentes por definir', ['Carrera', 'Código', 'Asignatura', 'NRC', 'Sección', 'Horario', 'Vacantes', 'Falta', 'Docente ya asignado', 'Observación', 'Docente propuesto'], [26.7, 14.7, 38.7, 10.7, 9.7, 26.7, 10.7, 17.7, 24.7, 38.8, 32.7],
+      M.clases.filter(c => falta(c) || c.obs || c.prop).map(c => ({ c, v: [CARRERAS[c.car], ...id(c), horario(c), c.vac, falta(c) || '—', c.docs.filter(d => d !== 'Por definir').join(' / ') || '—', c.obs || (c.fuera ? 'No va en el calendario' : null), c.prop || null] })));
+    lista('Profesores', ['Carrera', 'Docente', 'Asignatura', 'Código', 'NRC', 'Sección', 'Año', 'Horario', 'Sala', 'Bloques semanales', 'Observación'], [26.7, 38.7, 44.7, 20.7, 15.7, 9.7, 7.7, 26.7, 17.7, 11.7, 24.7],
+      M.clases.flatMap(c => c.largos.map(d => ({ c, d }))).sort((a, b) => ORDEN.indexOf(a.c.car) - ORDEN.indexOf(b.c.car) || nat(a.d, b.d)).map(({ c, d }) => ({ c, v: [CARRERAS[c.car], d, c.nombre, c.cods.join(' / '), c.nrcs.join(' / '), num(c.secs.join(' / ')), c.anio, horario(c), uniq(c.usos.map(u => u.sala)).join(' / '), c.usos.reduce((a, u) => a + u.b2 - u.b1 + 1, 0), obs(c)] })));
+
+    // uso de salas, con fórmulas que leen el Calendario General
+    const ws = wb.addWorksheet('Uso de salas', { views: [{ state: 'frozen', xSplit: 1, ySplit: 3 }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+    [16.7, ...Array(10).fill(12.7)].forEach((w, i) => ws.getColumn(i + 1).width = w);
+    const cel = (r, c, v, o = {}) => { const x = ws.getCell(r, c); x.value = v; x.font = { name: 'Arial', size: 10, bold: !!o.b, color: { argb: o.cab ? 'FFFFFFFF' : 'FF000000' } }; x.alignment = { vertical: 'middle', wrapText: true, ...(c > 3 ? { horizontal: 'center' } : {}) }; x.border = caja(G); if (o.cab) x.fill = pinta('#4F81BD'); if (o.p) x.numFmt = '0%'; };
+    cel(1, 1, 'Bloques por día', { b: 1 }); cel(1, 2, 12);
+    ['Sala', 'Edificio', 'Capacidad', ...DIAS.slice(0, 5), 'Bloques usados', 'Bloques disponibles', 'Uso semanal'].forEach((h, i) => cel(3, i + 1, h, { b: 1, cab: 1 })); ws.getRow(3).height = 28;
+    const f = 4, l = 3 + M.salas.length, med5 = [0, 0, 0, 0, 0]; let tot = 0;
+    M.salas.forEach((s, i) => {
+      const r = f + i, n = [0, 1, 2, 3, 4].map(d => { let k = 0; for (let b = 0; b < 12; b++) if (M.oc.has(`${d}|${s.edif}|${s.sala}|${b}`)) k++; return k; }), t = n.reduce((a, b) => a + b, 0); tot += t;
+      const R = n.map((_, d) => { const c = L(gen.findIndex(x => x.d === d && x.s === s) + 3); return `COUNTA('Calendario General'!${c}3:${c}14)`; });
+      cel(r, 1, s.sala); cel(r, 2, s.edif || '—'); cel(r, 3, s.cap === '' ? null : s.cap);
+      n.forEach((k, d) => { med5[d] += k / 12; cel(r, 4 + d, { formula: `${R[d]}/$B$1`, result: k / 12 }, { p: 1 }); });
+      cel(r, 9, { formula: R.join('+'), result: t }); cel(r, 10, { formula: '5*$B$1', result: 60 }); cel(r, 11, { formula: `I${r}/J${r}`, result: t / 60 }, { p: 1, b: 1 });
+    });
+    if (M.salas.length) {
+      const r = l + 1, n = M.salas.length; cel(r, 1, 'Total', { b: 1 }); cel(r, 2, null); cel(r, 3, null);
+      med5.forEach((v, d) => cel(r, 4 + d, { formula: `AVERAGE(${L(4 + d)}${f}:${L(4 + d)}${l})`, result: v / n }, { p: 1, b: 1 }));
+      cel(r, 9, { formula: `SUM(I${f}:I${l})`, result: tot }, { b: 1 }); cel(r, 10, { formula: `SUM(J${f}:J${l})`, result: n * 60 }, { b: 1 }); cel(r, 11, { formula: `I${r}/J${r}`, result: tot / n / 60 }, { p: 1, b: 1 });
+      ws.addConditionalFormatting({ ref: `D${f}:H${l}`, rules: [{ type: 'colorScale', priority: 1, cfvo: [{ type: 'num', value: 0 }, { type: 'num', value: 1 }], color: [{ argb: 'FFFFFFFF' }, { argb: 'FFF4A259' }] }] });
+      const no = [M.clases.some(c => !c.fuera && c.usos.some(u => tipo(u) === 'ext')) && 'salas externas', 'clases virtuales', ...uniq(M.clases.filter(c => c.fuera).map(c => c.nombre))].filter(Boolean);
+      ws.mergeCells(r + 2, 1, r + 4, 11); const x = ws.getCell(r + 2, 1);
+      x.value = `Cálculo: bloques ocupados sobre bloques disponibles (12 bloques diarios, lunes a viernes). No incluye ${no.join(', ')}.`; x.font = { name: 'Arial', size: 10 }; x.alignment = { vertical: 'top', wrapText: true };
+    }
+    return wb;
+  }
+
+  // para guardar y volver a armar
+  const plano = M => ({ sede: M.sede, periodo: M.periodo, clases: M.clases.map(({ i, tope, ...c }) => c) });
+  return { leer, modelo, plano, columnas, texto, tipo, excel, hora, bloques, horario, falta, bloqueBC, hm, HORAS, DIAS, DC, CARRERAS, nombreCorto };
+})();
+if (typeof module !== 'undefined') module.exports = Core;
+</script>
+<script>
+{
+  const $ = i => document.getElementById(i), C = Core;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const cmp = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const pct = x => Math.round(x * 100) + '%';
+  let archivos = [], locales = new Map(), sede = '', hoja = '', dia = Math.min(4, (new Date().getDay() + 6) % 7), ocupado = false;
+  if (new Date().getDay() % 6 === 0) dia = 0;
+  const M = () => locales.get(sede);
+  const aviso = (t, mal) => { $('msg').textContent = t || ''; $('msg').hidden = !t; $('msg').className = 'w' + (mal ? ' mal' : ''); };
+  const libs = {};
+  const lib = u => libs[u] ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => { delete libs[u]; s.remove(); no(new Error('red')); }; document.head.append(s); });
+  const CDN = 'https://cdnjs.cloudflare.com/ajax/libs/';
+
+  /* ---- subir ---- */
+  async function subir(fs) {
+    fs = [...fs]; if (!fs.length || ocupado) return; ocupado = true; aviso('Leyendo ' + (fs.length > 1 ? fs.length + ' archivos…' : fs[0].name + '…'));
+    const malos = [];
+    try {
+      await lib(CDN + 'xlsx/0.18.5/xlsx.full.min.js');
+      for (const f of fs) {
+        try {
+          const wb = XLSX.read(await f.arrayBuffer());
+          const a = { nombre: f.name, hojas: wb.SheetNames.map(n => ({ nombre: n, filas: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: null, blankrows: true }) })) };
+          archivos = archivos.filter(x => x.nombre !== f.name).concat(a);
+        } catch { malos.push(f.name); }
+      }
+      const u = armar(); if (u) { sede = u; pinta(); } if (malos.length) aviso('No pude abrir ' + malos.join(', ') + '. Revisa que sea un Excel sin contraseña.', 1);
+    } catch { aviso('No se pudo cargar el lector de Excel. Revisa tu conexión e inténtalo de nuevo.', 1); }
+    ocupado = false; $('file').value = '';
+  }
+  function armar() {
+    const r = C.leer(archivos); locales = r.modelos; archivos.forEach((a, i) => Object.assign(a, { tipo: r.info[i].tipo, n: r.info[i].n, sede: r.info[i].sede }));
+    const ks = [...locales.keys()]; if (ks.length && !locales.has(sede)) sede = ks[ks.length - 1];
+    const mal = archivos.filter(a => a.tipo === 'error');
+    aviso(mal.length ? 'No encontré clases en ' + mal.map(a => a.nombre).join(', ') + '. Necesito las columnas NRC, Materia, Horario y Sala, o un calendario con Bloques y Horarios.' : '', 1);
+    pinta(); return archivos[archivos.length - 1]?.sede;
+  }
+
+  /* ---- pantalla ---- */
+  const bot = (v, t, on, extra = '') => `<button data-v="${esc(v)}" aria-pressed="${on}">${extra}${esc(t)}</button>`;
+  function pinta() {
+    const todas = [...locales.keys()];
+    if (!todas.includes(sede)) sede = todas[0] || '';
+    $('sedes').innerHTML = todas.map(s => bot(s, s, s === sede)).join('');
+    $('arch').hidden = !archivos.length;
+    $('arch').innerHTML = archivos.map((a, i) => `<span class="f${a.tipo === 'error' ? ' mal' : ''}">${esc(a.nombre)}<span class="s">${a.tipo === 'error' ? 'no se pudo leer' : a.n + (a.tipo === 'calendario' ? ' clases' : ' NRC')}</span><button data-i="${i}" aria-label="Quitar ${esc(a.nombre)}">×</button></span>`).join('');
+    const m = M(), hay = !!m;
+    $('vacio').hidden = hay; $('cal').hidden = $('rev').hidden = $('baja').hidden = !hay;
+    $('subir').hidden = !hay; $('subir').textContent = archivos.length ? 'Agregar Excel' : 'Subir Excel';
+    if (!hay) return;
+    if (hoja && !m.propias.includes(hoja)) hoja = '';
+    if (m.propias.length === 1 && !hoja) hoja = m.propias[0];
+    $('hojas').innerHTML = bot('', 'General', !hoja) + m.propias.map(k => bot(k, C.CARRERAS[k], hoja === k, `<i style="background:${m.base(k)}"></i>`)).join('');
+    $('dias').innerHTML = C.DIAS.slice(0, 5).map((d, i) => bot(i, d, dia === i)).join('') + bot(9, 'Semana', dia === 9);
+    const en = m.clases.filter(c => !c.fuera).length;
+    $('res').textContent = `${m.sede}${m.periodo ? ' ' + m.periodo : ''}: ${en} clases, ${m.salas.length} salas, ${pct(m.uso)} de uso semanal`;
+    grilla(); revisar();
+  }
+  function grilla() {
+    const m = M(), cols = C.columnas(m, hoja).filter(c => dia === 9 || c.d === dia), sem = dia === 9, q = cmp($('q').value.trim());
+    const tono = c => hoja || m.porAnio ? m.tono(c) : m.base(c.car);
+    const pasa = c => !q || cmp([c.nombre, c.cods, c.nrcs, c.docs, c.largos, c.usos.map(u => u.sala)].join(' ')).includes(q);
+    $('gr').className = 'gr' + (sem ? ' sem' : '');
+    if (!cols.length) { $('gr').innerHTML = `<p class="w" style="padding-block:40px">${esc(hoja ? C.CARRERAS[hoja] : m.sede)} no tiene clases el ${C.DIAS[dia].toLowerCase()}.</p>`; $('ley').innerHTML = ''; return; }
+    const ini = i => sem && (!i || cols[i - 1].d !== cols[i].d) ? ' ini' : '';
+    let h = `<table style="width:${84 + cols.length * 158}px"><colgroup><col style="width:84px">${'<col style="width:158px">'.repeat(cols.length)}</colgroup><thead>`;
+    if (sem) { h += '<tr class="d"><th class="h"></th>'; for (let d = 0; d < 5; d++) { const n = cols.filter(c => c.d === d).length; if (n) h += `<th class="ini" colspan="${n}"><span>${C.DIAS[d]}</span></th>`; } h += '</tr>'; }
+    h += '<tr class="r"><th class="h">Bloque</th>' + cols.map((c, i) => `<th class="${ini(i)}">${esc(c.rot)}${c.s ? `<small>${c.s.cap !== '' ? c.s.cap + ' cupos, ' : ''}${pct(m.usoSala(c.s) / 60)}</small>` : ''}</th>`).join('') + '</tr></thead><tbody>';
+    // tramos: si dos clases se pisan en una sala, se juntan en un solo tramo marcado como tope
+    const tr = cols.map(c => { const t = []; for (const x of [...c.it].sort((a, b) => a.u.b1 - b.u.b1)) { const u = t[t.length - 1]; if (u && x.u.b1 <= u.z) { u.z = Math.max(u.z, x.u.b2); u.it.push(x); } else t.push({ a: x.u.b1, z: x.u.b2, it: [x] }); } return t; });
+    for (let b = 0; b < m.nb; b++) {
+      h += `<tr><th class="h"><b>${b + 1}</b>${C.hora(b, b).replace(' - ', '<br>')}</th>`;
+      cols.forEach((c, i) => {
+        const t = tr[i].find(t => t.a <= b && t.z >= b);
+        if (!t) { h += `<td class="${ini(i)}"></td>`; return; } if (t.a !== b) return;
+        const tp = t.it.length > 1;
+        h += `<td rowspan="${t.z - t.a + 1}" class="${tp ? 'tp' : ''}${t.it.some(x => pasa(x.c)) ? '' : ' no'}${ini(i)}">` + t.it.map(({ c: k, u }) => `<button data-c="${k.i}" style="background:${tono(k)}"><b>${esc(k.nombre)}</b><span>${esc(k.cods.join(' / '))}, sec. ${esc(k.secs.join(' / '))}</span><span>${esc(k.docs.join(', '))}</span>${c.s || /VIRTUAL|EXT|Sin/i.test(u.sala) ? '' : `<span>${esc(u.sala)}</span>`}</button>`).join('') + '</td>';
+      });
+      h += '</tr>';
+    }
+    $('gr').innerHTML = h + '</tbody></table>';
+    const it = (c, t) => `<span><i style="background:${c}"></i>${esc(t)}</span>`, ks = hoja ? [hoja, 'COM'] : m.cars;
+    $('ley').innerHTML = (hoja || m.porAnio ? ks.filter(k => m.cars.includes(k)).flatMap(k => [...new Set(m.clases.filter(c => c.car === k && !c.fuera).map(c => c.anio))].sort().map(a => it(m.tono({ car: k, anio: a }), `${C.CARRERAS[k]} ${a} año`))) : ks.map(k => it(m.base(k), C.CARRERAS[k]))).join('') + (m.topes.length ? it('#ff6b5e', 'Tope de sala') : '');
+  }
+  function revisar() {
+    const m = M(), pd = m.clases.filter(c => !c.fuera && C.falta(c)), fu = m.clases.filter(c => c.fuera), ab = [...document.querySelectorAll('#rev details[open]')].map(d => d.id);
+    const caja = (id, t, n, cuerpo) => n ? `<details id="${id}"><summary>${t} <em>${n}</em></summary>${cuerpo}</details>` : '';
+    const tab = (cab, fs) => `<div class="scroll"><table><thead><tr>${cab.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${fs.map(f => `<tr>${f.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    const ram = c => `${esc(c.nombre)}<br><span class="s">NRC ${esc(c.nrcs.join(' / '))}, sec. ${esc(c.secs.join(' / '))}</span>`;
+    const h = caja('r1', 'Topes de sala', m.topes.length, tab(['Cuándo', 'Sala', 'Clases'], m.topes.map(t => [`${C.DIAS[t.d]}<br>${C.hora(t.b1, t.b2)}`, esc(t.sala), t.cs.map(ram).join('<br>')])))
+      + caja('r2', 'Docentes por definir', pd.length, tab(['Ramo', 'Carrera', 'Horario', 'Falta'], pd.map(c => [ram(c), esc(C.CARRERAS[c.car]), C.horario(c).replace(/\n/g, '<br>'), C.falta(c)])))
+      + caja('r3', 'No van en el calendario', fu.length, `<p class="p s">Son clases de sábado, sin sala asignada o workshops. Quedan en la hoja Detalle. Marca las que quieras sumar al calendario.</p>` + tab(['Sumar', 'Ramo', 'Horario', 'Docente'], fu.map(c => [c.usos.some(u => u.d < 5) ? `<input type="checkbox" data-f="${c.i}" aria-label="Sumar ${esc(c.nombre)}">` : '', ram(c), C.horario(c).replace(/\n/g, '<br>') || 'Sin horario', esc(c.docs.join(', '))])));
+    $('rev').hidden = !h; $('rev').innerHTML = h ? '<h2>Para revisar</h2>' + h : ''; ab.forEach(i => $(i) && ($(i).open = true));
+  }
+  const abrir = h => { $('dc').innerHTML = h; $('dlg').showModal(); };
+  function ficha(c) {
+    const f = [['Código', c.cods.join(' / ')], ['NRC', c.nrcs.join(' / ')], ['Sección', c.secs.join(' / ')], ['Carrera', C.CARRERAS[c.car] + (c.car === 'COM' ? ' (' + c.en.map(k => C.CARRERAS[k]).join(', ') + ')' : '')], ['Año', c.anio], ['Horario', c.usos.map(u => `${C.DIAS[u.d]} ${C.hora(u.b1, u.b2)}, ${u.sala}${u.edif && u.edif !== 'EXT' ? ' (' + u.edif + ')' : ''}`).join('\n')], ['Docentes', c.largos.join('\n')], ['Vacantes', c.vac || ''], ['Modalidad', c.mod], ['Observación', c.obs]];
+    abrir(`<h2>${esc(c.nombre)}</h2><dl>${f.filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`);
+  }
+
+  /* ---- descargar ---- */
+  async function bajar() {
+    const m = M(), b = $('baja'); b.disabled = true; b.textContent = 'Armando…';
+    try {
+      await lib(CDN + 'exceljs/4.4.0/exceljs.min.js');
+      const buf = await C.excel(m, ExcelJS).xlsx.writeBuffer(), sig = { Santiago: 'CCR', 'Concepción': 'CCP', 'Viña del Mar': 'VIN' }[m.sede] || 'Sede';
+      const nombre = `${sig}_${m.periodo ? m.periodo + '_' : ''}Calendario_por_carreras.xlsx`, data = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const d = await Promise.race([window.claude?.use ? claude.use('downloads') : null, new Promise(r => setTimeout(r, 8000, null))]);
+      if (d) await d.save({ filename: nombre, data }); else { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = nombre; a.click(); }
+      aviso('');
+    } catch (e) { if (!/declin|cancel|denied|reject/i.test(e?.code + ' ' + e?.message)) aviso('No se pudo descargar. Inténtalo de nuevo.', 1); }
+    b.disabled = false; b.textContent = 'Descargar Excel';
+  }
+
+  /* ---- eventos ---- */
+  $('file').onchange = e => subir(e.target.files);
+  addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('arr'); });
+  addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('arr'); });
+  addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('arr'); subir(e.dataTransfer.files); });
+  const pulsa = (id, f) => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) f(b); });
+  pulsa('sedes', b => { sede = b.dataset.v; aviso(''); pinta(); });
+  pulsa('hojas', b => { hoja = b.dataset.v; const m = M(); if (!hoja && m.propias.length === 1) { general(); return; } pinta(); });
+  function general() { const m = M(); [...$('hojas').children].forEach((b, i) => b.setAttribute('aria-pressed', !i)); grilla(); }
+  pulsa('dias', b => { dia = +b.dataset.v; [...$('dias').children].forEach(x => x.setAttribute('aria-pressed', x === b)); grilla(); $('gr').scrollTo(0, 0); });
+  pulsa('gr', b => ficha(M().clases[b.dataset.c]));
+  pulsa('arch', b => { archivos.splice(b.dataset.i, 1); armar(); });
+  $('q').oninput = grilla; $('baja').onclick = bajar; $('cierra').onclick = () => $('dlg').close();
+  $('dlg').onclick = e => { if (e.target === $('dlg')) $('dlg').close(); };
+  $('rev').onchange = e => { const c = M().clases[e.target.dataset.f]; if (!c) return; c.fuera = false; const p = C.plano(M()), n = C.modelo(p); locales.set(sede, n); pinta(); };
+  const arranca = d => { if (d?.p) { for (const x of d.p) locales.set(x.sede, C.modelo(x)); sede = d.s; hoja = d.h; dia = d.d; $('q').value = d.q || ''; } pinta(); };
+  const hot = window.claude?.hot; hot?.snapshot?.(() => ({ p: [...locales.values()].map(C.plano), s: sede, h: hoja, d: dia, q: $('q').value }));
+  if (hot?.ready) hot.ready(arranca); else arranca(hot?.data);
+}
+</script>
+</body>
+</html>
