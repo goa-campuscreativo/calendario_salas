@@ -240,7 +240,7 @@ const Core = (() => {
     if (/^(CCCR|ING|FGTS|CEG)/.test(m)) return 'COM';
     const ps = uniq(partes(f.restr).filter(Boolean).map(norm));
     if (ps.length === 1) return registrar(partes(f.restr).find(Boolean));
-    return k !== 'COM' ? k : !ps.length && programa ? registrar(programa) : 'COM';
+    return !ps.length && programa ? registrar(programa) : !ps.length ? k : 'COM'; // abierto a varias carreras: común
   }
   const ROM = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
   const bloqueBC = codigo => { const m = str(codigo).match(/^CCCR(\d)P\d/i); return m ? ROM[+m[1]] : ''; };
